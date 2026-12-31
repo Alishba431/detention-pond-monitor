@@ -1,0 +1,22 @@
+# Earth Engine
+earthengine-api>=1.0
+geemap>=0.34
+
+# Geospatial
+geopandas>=1.0
+rasterio>=1.3
+shapely>=2.0
+osmnx>=2.0
+folium>=0.17
+
+# Data / ML
+numpy>=1.26
+pandas>=2.2
+scikit-learn>=1.5
+matplotlib>=3.8
+tqdm
+
+# Deep learning (Colab already has torch; install locally only if needed)
+torch>=2.2
+segmentation-models-pytorch>=0.3.4
+albumentations>=1.4

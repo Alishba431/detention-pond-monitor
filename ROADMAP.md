@@ -1,0 +1,193 @@
+# Detention Pond Monitor: Work Plan
+
+Automated condition assessment of stormwater detention ponds in Milwaukee, using NAIP aerial imagery and machine learning.
+
+Work through the phases in order. Each phase has tasks, the files it produces, and a **Done when** check. Don't start a phase until the one before it passes that check.
+
+**Classes:** `0 = bare/other`, `1 = water`, `2 = vegetation`
+
+---
+
+## Phase 0: Setup
+
+- [ ] Create a GitHub repo `detention-pond-monitor` and push this folder
+- [ ] Sign up for Google Earth Engine (noncommercial/research) and create a Cloud project
+- [ ] Test Earth Engine in Colab: `ee.Authenticate()`, `ee.Initialize(project=...)`
+- [ ] Make a Google Drive folder `pond_project/` for exports
+- [x] Create the folder structure (below) and a `requirements.txt`
+- [ ] Choose a labeling tool (Label Studio, CVAT or labelme) and install it
+
+**Packages:** `earthengine-api geemap geopandas rasterio numpy scikit-learn torch segmentation-models-pytorch albumentations folium osmnx matplotlib`
+
+**Done when:** a Colab notebook prints a NAIP image's band names for Milwaukee.
+
+---
+
+## Phase 1: Get pond locations (OpenStreetMap)
+
+- [ ] Query OSM for the Milwaukee area (Milwaukee, Waukesha and Ozaukee counties) with tags `basin=detention`, `landuse=basin`, and also `water=basin` / `basin=retention` to compare
+- [ ] Keep polygons only (drop points/lines) and reproject to EPSG:26916 (UTM 16N) to compute area
+- [ ] Filter by size: drop very small (< ~200 m²) and very large polygons
+- [ ] Spot-check about 20 on satellite basemap and drop ones that aren't ponds
+- [ ] Give each pond a stable `pond_id` and save as `data/ponds.geojson`
+
+**Done when:** `ponds.geojson` holds about 100–150 checked pond polygons with `pond_id` and area.
+
+---
+
+## Phase 2: Export imagery (Earth Engine → Drive)
+
+- [ ] List the NAIP years available for Wisconsin (check the collection; it's roughly every 2–3 years)
+- [ ] Choose 3–4 years for change detection, and note each one's acquisition month
+- [ ] For each pond: buffer the polygon (e.g. 20–30 m), clip NAIP (R, G, B, NIR) and export GeoTIFF to Drive
+- [ ] Export the pond mask (polygon rasterized on the same grid) alongside each image
+- [ ] Batch the exports in a loop and track task status
+- [ ] Download and check: correct bands, no empty tiles, CRS/resolution consistent
+
+**Files:** `data/raw/{pond_id}_{year}.tif`, `data/masks/{pond_id}_pondmask.tif`
+
+**Done when:** every pond has an image for the most recent year, and the older years are exported too.
+
+---
+
+## Phase 3: Baseline (NDVI / NDWI thresholds)
+
+- [ ] Compute `NDVI = (NIR − R) / (NIR + R)` and `NDWI = (G − NIR) / (G + NIR)`
+- [ ] Plot histograms on a few ponds to pick thresholds (start near NDWI > 0, NDVI > 0.3)
+- [ ] Rule: water if NDWI > t_w; else vegetation if NDVI > t_v; else bare/other
+- [ ] Save the predicted masks and a side-by-side figure (RGB | false colour NIR | prediction) for about 10 ponds
+- [ ] Write the thresholds down; they become the benchmark
+
+**Done when:** baseline masks exist for all ponds, and the thresholds are fixed and documented.
+
+---
+
+## Phase 4: Labeling (ground truth)
+
+- [ ] Choose 50–60 ponds, mixing sizes, neighborhoods and clear vs. overgrown
+- [ ] **Assign the train/val/test split by pond now**, before labeling (e.g. 70/15/15) → `data/splits.csv`
+- [ ] Import the baseline masks as drafts and correct them by hand in the labeling tool
+- [ ] Write short labeling rules (e.g. how to treat floating algae, shadows, edge pixels) and follow them consistently
+- [ ] Re-label about 5 ponds a second time on another day to measure your own consistency
+- [ ] Export the labels as single-band PNG/TIF masks aligned to the images
+
+**Files:** `data/labels/{pond_id}.tif`, `data/splits.csv`, `docs/labeling_rules.md`
+
+**Done when:** 50+ ponds are labeled, the masks line up pixel for pixel with the images, and the split is fixed.
+
+---
+
+## Phase 5: Make training patches
+
+- [ ] Cut images and labels into 128×128 tiles (with some overlap for training)
+- [ ] Drop tiles that fall mostly outside the pond buffer
+- [ ] Normalize bands (compute per-band mean/std on **train ponds only**)
+- [ ] Check the class balance per split
+
+**Done when:** `data/patches/{train,val,test}/` exist and no pond appears in more than one split.
+
+---
+
+## Phase 6: Random Forest
+
+- [ ] Per-pixel features: R, G, B, NIR, NDVI, NDWI (optional: local mean/std texture)
+- [ ] Sample pixels in a balanced way from the train ponds
+- [ ] Train `RandomForestClassifier` and tune a little on val
+- [ ] Predict on the test ponds and save the masks
+
+**Done when:** test-set RF predictions are saved and the model is pickled.
+
+---
+
+## Phase 7: U-Net
+
+- [ ] `segmentation_models_pytorch.Unet(encoder="resnet18", encoder_weights="imagenet", in_channels=4, classes=3)`
+- [ ] Augment with flips, 90° rotations and light brightness changes
+- [ ] Loss: cross-entropy (try adding Dice if classes are imbalanced)
+- [ ] Train on Colab, choose the best epoch by val IoU, and save checkpoints to Drive
+- [ ] Predict on the test ponds (stitch tiles back to full ponds)
+
+**Done when:** the best checkpoint is saved and test predictions exist at full-pond scale.
+
+---
+
+## Phase 8: Evaluation
+
+- [ ] For each method (threshold, RF, U-Net): per-class IoU, per-class F1, mean IoU, confusion matrix
+- [ ] Evaluate **only on test ponds** and only inside the pond buffer
+- [ ] Make a results table → `results/metrics.csv` and a markdown table for the README
+- [ ] Make a figure comparing all 3 methods on 4–6 ponds (include hard cases: shadows, edges)
+- [ ] Write down the failure cases and their likely causes
+
+**Done when:** you have the three-way comparison table and it answers research question 2.
+
+---
+
+## Phase 9: Change detection and condition scoring
+
+- [ ] Run the best model on every pond for every chosen year
+- [ ] For each pond and year, compute `water_frac` and `veg_frac` **inside the pond polygon**
+- [ ] Check that the years compared were taken in the same season, and flag any that weren't
+- [ ] Define rules (example, tune later):
+  - **Needs maintenance:** veg_frac rose by > 20 points, or water_frac fell by > 20 points
+  - **Watch:** change of 10–20 points
+  - **Good:** otherwise
+- [ ] Check visually about 10 flagged ponds and about 10 "good" ponds to confirm the flags are real
+- [ ] Make before/after figures for the ponds with the largest changes
+
+**Files:** `results/pond_condition.csv`, `results/figures/before_after/`
+
+**Done when:** every pond has a condition category and the flags pass a visual check.
+
+---
+
+## Phase 10: Map and write-up
+
+- [ ] Folium map: ponds colored by condition, with a popup showing pond_id, fractions per year and a thumbnail → `results/pond_map.html`
+- [ ] README: overview, data sources, how to reproduce (notebook order), results table, map screenshot, limitations
+- [ ] 1–2 page write-up: question, data, methods, results, limitations, next steps
+- [ ] Clean the notebooks so they run top to bottom, then pin package versions
+- [ ] Fill in the statement sentence with the real numbers (`[X]` IoU, `[Y]` baseline, `[N]` years)
+
+**Done when:** someone else could clone the repo, follow the README and get the same results.
+
+---
+
+## Suggested folder structure
+
+```
+detention-pond-monitor/
+├── ROADMAP.md
+├── README.md
+├── requirements.txt
+├── notebooks/
+│   ├── 01_osm_ponds.ipynb
+│   ├── 02_gee_export.ipynb
+│   ├── 03_baseline_indices.ipynb
+│   ├── 04_make_patches.ipynb
+│   ├── 05_random_forest.ipynb
+│   ├── 06_unet_train.ipynb
+│   ├── 07_evaluate.ipynb
+│   ├── 08_change_detection.ipynb
+│   └── 09_map.ipynb
+├── src/              # shared functions (indices, tiling, metrics)
+├── data/             # git-ignored except ponds.geojson & splits.csv
+├── docs/             # labeling rules, write-up
+└── results/          # metrics, figures, map
+```
+
+---
+
+## Limitations to record as you go
+
+- Shadows vs. dark water confusion
+- Mixed pixels at pond edges
+- Differences between NAIP years (sensor, lighting, season)
+- Small labeled dataset
+- OSM tags are incomplete, so some ponds are missing or mis-tagged
+
+## Decisions log
+
+| Date | Decision | Why |
+|------|----------|-----|
+|      |          |     |
