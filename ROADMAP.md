@@ -37,7 +37,7 @@ Work through the phases in order. Each phase has tasks, the files it produces, a
 
 ---
 
-## Phase 2: Export imagery (Earth Engine → Drive)
+## Phase 2: Export imagery (Earth Engine → Drive) ✅ (done 2026-12-31)
 
 Code: `src/gee_export.py`, `src/raw_check.py` · Notebook: `notebooks/02_gee_export.ipynb` (run in Colab)
 
@@ -47,8 +47,8 @@ Code: `src/gee_export.py`, `src/raw_check.py` · Notebook: `notebooks/02_gee_exp
 - [x] Write the clip checker: 4 bands, uint8, CRS, 1 m, < 5% empty, NIR not zero, same grid across years
 - [x] Run notebook 02 in Colab: **770 clips** (110 ponds × 7 years), all `ok`, **0 problems**
 - [x] Record which years have NIR: all 7 years from 2010 on (2010, 2013, 2015, 2017, 2018, 2020, 2022)
-- [ ] Look at the preview figure and fix or drop any pond whose outline doesn't sit on the pond
-- [ ] Copy `pond_project/raw`, `masks` and the two CSVs from Drive to `data/` locally (needed for labeling)
+- [x] Preview checked (`results/figures/phase2_preview_2022.png`, `phase2_years_example.png`): outlines fit; grid stable across years. Dropped **w1424876711** (farm field in every NAIP year, pond built after 2022) → **109 ponds**
+- [x] Copied to `data/` locally; `raw_check` re-run locally: 0 problems; local masks identical to Drive masks
 
 **Files:** `raw/{pond_id}_{year}.tif`, `masks/{pond_id}_pondmask.tif`, `raw_manifest.csv`, `raw_check.csv`
 
@@ -206,6 +206,8 @@ detention-pond-monitor/
 | 2026-12-31 | Don't use `water=pond` (yet) | More than 1,300 features in the core counties, mixing decorative, farm and natural ponds; too slow to check. Kept in reserve |
 | 2026-12-31 | Download clips directly (`getDownloadURL`) rather than queuing Drive export tasks | Clips are tiny (median about 105×110 px, about 7.5 MB per year for all ponds); direct download is faster, resumable and needs no task monitoring |
 | 2026-12-31 | Export **every** year with NIR from 2010 on, then choose comparison years | Costs little; the choice of years can change without re-exporting |
+| 2026-12-31 | Drop w1424876711 | Mapped in OSM recently; NAIP shows a crop field in every year up to 2022. The OSM-vs-NAIP time gap means some recently mapped basins may not exist yet in NAIP, so watch for this in Phase 3 |
+| 2026-12-31 | Note w432465114 as a change example | Open water 2010–2013, almost fully overgrown by 2022: a textbook "needs maintenance" case |
 | 2026-12-31 | Export result: 770/770 clips ok, 0 check problems, all 7 years have NIR | From `raw_manifest.csv` / `raw_check.csv` on Drive (`pond_project/`) |
 | 2026-12-31 | Pond size 200–50,000 m² (median about 1,800 m², roughly 42×42 m) | Smaller is too few pixels at 1 m; larger is usually a lake. The median pond plus a 25 m buffer fits one 128 px patch |
 
