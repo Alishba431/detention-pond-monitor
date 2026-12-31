@@ -23,3 +23,8 @@ venv/
 credentials*.json
 .DS_Store
 cache/
+
+# Hand-made labels are irreplaceable and small: keep them in git
+!data/labels/
+!data/labels/*.tif
+!data/labels/label_log.csv
