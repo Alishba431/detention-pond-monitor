@@ -1,7 +1,7 @@
 """Shared constants for the detention pond project."""
 
 # Fill in your Google Cloud project ID after registering it for Earth Engine.
-GEE_PROJECT = "YOUR-GEE-PROJECT-ID"
+GEE_PROJECT = "deft-set-496720-n3"
 
 # Study area: Milwaukee, Waukesha and Ozaukee counties (WI)
 COUNTIES = ["Milwaukee County, Wisconsin", "Waukesha County, Wisconsin", "Ozaukee County, Wisconsin"]

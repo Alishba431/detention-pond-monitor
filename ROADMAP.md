@@ -11,7 +11,7 @@ Work through the phases in order. Each phase has tasks, the files it produces, a
 ## Phase 0: Setup
 
 - [x] Create a GitHub repo `detention-pond-monitor` and push this folder
-- [ ] Sign up for Google Earth Engine (noncommercial/research) and create a Cloud project
+- [x] Sign up for Google Earth Engine (noncommercial/research) and create a Cloud project (`deft-set-496720-n3`, Community tier)
 - [ ] Test Earth Engine in Colab: `ee.Authenticate()`, `ee.Initialize(project=...)`
 - [ ] Make a Google Drive folder `pond_project/` for exports
 - [x] Create the folder structure (below) and a `requirements.txt`
