@@ -45,8 +45,8 @@ Code: `src/gee_export.py`, `src/raw_check.py` · Notebook: `notebooks/02_gee_exp
 - [x] Write the downloader: one clip per pond per year, pond + 25 m buffer, R/G/B/N, 1 m, EPSG:26916, box snapped to whole metres so all years share one grid
 - [x] Make pond masks locally on each clip's grid (rather than exporting them from Earth Engine)
 - [x] Write the clip checker: 4 bands, uint8, CRS, 1 m, < 5% empty, NIR not zero, same grid across years
-- [ ] Run notebook 02 in Colab: band report → download all NIR years ≥ 2010 → checks
-- [ ] Record which years have NIR (especially **2010**) in the Decisions log
+- [x] Run notebook 02 in Colab: **770 clips** (110 ponds × 7 years), all `ok`, **0 problems**
+- [x] Record which years have NIR: all 7 years from 2010 on (2010, 2013, 2015, 2017, 2018, 2020, 2022)
 - [ ] Look at the preview figure and fix or drop any pond whose outline doesn't sit on the pond
 - [ ] Copy `pond_project/raw`, `masks` and the two CSVs from Drive to `data/` locally (needed for labeling)
 
@@ -199,13 +199,14 @@ detention-pond-monitor/
 | 2026-12-31 | Earth Engine project `deft-set-496720-n3`, Community tier | Free, no billing account, and the quota is far above what this project needs |
 | 2026-12-31 | Latest NAIP image has bands `['R','G','B','N']` | NIR is available, so NDVI/NDWI work |
 | 2026-12-31 | Label and train on **2022** imagery | The most recent year, and it was taken in June, when plants are in full leaf |
-| 2026-12-31 | Main change comparison uses **June** years: 2010 → 2013 → 2022 (if 2010 has NIR) | Same season avoids false change; spans 12 years |
-| 2026-12-31 | Secondary series uses **September** years: 2015 → 2018 → 2020 | Same season within itself; checks whether the June-series trends hold up |
+| 2026-12-31 | Main change comparison uses **June** years: 2010 → 2013 → 2022 (2010 has NIR, confirmed) | Same season avoids false change; spans 12 years |
+| 2026-12-31 | Secondary series uses **September** years: 2015 → 2017 → 2018 → 2020 (2017 added, since it was exported anyway) | Same season within itself; checks whether the June-series trends hold up |
 | 2026-12-31 | Never compare a June year directly with a September year | Vegetation and water levels differ by season |
 | 2026-12-31 | Study area = 5 counties (Milwaukee, Waukesha, Ozaukee, Washington, Racine) | The core 3 had only 85 tagged basins; the 2 neighbours add 25 with the same strict tags |
 | 2026-12-31 | Don't use `water=pond` (yet) | More than 1,300 features in the core counties, mixing decorative, farm and natural ponds; too slow to check. Kept in reserve |
 | 2026-12-31 | Download clips directly (`getDownloadURL`) rather than queuing Drive export tasks | Clips are tiny (median about 105×110 px, about 7.5 MB per year for all ponds); direct download is faster, resumable and needs no task monitoring |
 | 2026-12-31 | Export **every** year with NIR from 2010 on, then choose comparison years | Costs little; the choice of years can change without re-exporting |
+| 2026-12-31 | Export result: 770/770 clips ok, 0 check problems, all 7 years have NIR | From `raw_manifest.csv` / `raw_check.csv` on Drive (`pond_project/`) |
 | 2026-12-31 | Pond size 200–50,000 m² (median about 1,800 m², roughly 42×42 m) | Smaller is too few pixels at 1 m; larger is usually a lake. The median pond plus a 25 m buffer fits one 128 px patch |
 
 ### NAIP years available over Milwaukee (from `00_setup_check`)
@@ -214,10 +215,10 @@ detention-pond-monitor/
 |------|-------|--------------|
 | 2005 | Jun | June (NIR unlikely) |
 | 2008 | Jul | ~June (NIR unknown) |
-| 2010 | Jun | June |
-| 2013 | Jun | June |
-| 2015 | Sep | September |
-| 2017 | Sep | September |
-| 2018 | Sep | September |
-| 2020 | Sep | September |
-| 2022 | Jun | June |
+| 2010 | Jun | June (NIR ✅) |
+| 2013 | Jun | June (NIR ✅) |
+| 2015 | Sep | September (NIR ✅) |
+| 2017 | Sep | September (NIR ✅) |
+| 2018 | Sep | September (NIR ✅) |
+| 2020 | Sep | September (NIR ✅) |
+| 2022 | Jun | June (NIR ✅) |

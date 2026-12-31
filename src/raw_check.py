@@ -9,6 +9,7 @@ and the same grid (shape + transform) for every year of a pond.
 from __future__ import annotations
 
 import argparse
+import logging
 from pathlib import Path
 
 import geopandas as gpd
@@ -18,6 +19,10 @@ import rasterio
 from rasterio.features import rasterize
 
 from src.config import EXPORT_SCALE_M, UTM_CRS
+
+# Earth Engine writes 4-band TIFFs tagged as RGB; GDAL warns that the 4th (NIR) band is
+# "ExtraSamples" on every read. Harmless, so silence it.
+logging.getLogger("rasterio._env").setLevel(logging.ERROR)
 
 EMPTY_FRAC_MAX = 0.05  # more than 5% all-zero pixels → probably the edge of NAIP coverage
 
