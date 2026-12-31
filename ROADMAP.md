@@ -56,15 +56,20 @@ Code: `src/gee_export.py`, `src/raw_check.py` · Notebook: `notebooks/02_gee_exp
 
 ---
 
-## Phase 3: Baseline (NDVI / NDWI thresholds)
+## Phase 3: Baseline (spectral index thresholds) ✅ (done 2026-12-31)
 
-- [ ] Compute `NDVI = (NIR − R) / (NIR + R)` and `NDWI = (G − NIR) / (G + NIR)`
-- [ ] Plot histograms on a few ponds to pick thresholds (start near NDWI > 0, NDVI > 0.3)
-- [ ] Rule: water if NDWI > t_w; else vegetation if NDVI > t_v; else bare/other
-- [ ] Save the predicted masks and a side-by-side figure (RGB | false colour NIR | prediction) for about 10 ponds
-- [ ] Write the thresholds down; they become the benchmark
+Code: `src/indices.py`, `src/baseline.py` · Notebook: `notebooks/03_baseline_indices.ipynb`
 
-**Done when:** baseline masks exist for all ponds, and the thresholds are fixed and documented.
+- [x] Compute NDVI and NDWI; histograms of in-pond and buffer pixels per year
+- [x] **Found:** NAIP brightness isn't consistent between years (in-pond NDWI median −0.07 in 2013 vs +0.56 in 2020), so one fixed cut-off creates fake change
+- [x] **Found:** NDWI marks roads and roofs as water (buffer NDWI peak around +0.25 in 2022)
+- [x] Tried per-year Otsu on NDWI: failed in 2013 and 2018 (no clear water peak)
+- [x] Final rule: water = normalised NIR < 0.30; vegetation = raw NDVI > per-year Otsu cut-off; else bare → `results/baseline_params.json`
+- [x] Predictions for all 763 pond-years → `data/baseline/`; in-pond fractions → `results/baseline_fractions.csv`
+- [x] Figures: `results/figures/baseline_2022_sample.png`, `baseline_years_examples.png`
+- [x] Sanity check: 28 always-wet ponds read 80–87% water in every year, so the normalisation holds
+
+**Known baseline weaknesses** (the ML models should fix these): dark asphalt and tree shadows count as water; algae-covered water at the edges is mixed up with vegetation; September years show slightly more "water" (longer shadows).
 
 ---
 
@@ -208,6 +213,9 @@ detention-pond-monitor/
 | 2026-12-31 | Export **every** year with NIR from 2010 on, then choose comparison years | Costs little; the choice of years can change without re-exporting |
 | 2026-12-31 | Drop w1424876711 | Mapped in OSM recently; NAIP shows a crop field in every year up to 2022. The OSM-vs-NAIP time gap means some recently mapped basins may not exist yet in NAIP, so watch for this in Phase 3 |
 | 2026-12-31 | Note w432465114 as a change example | Open water 2010–2013, almost fully overgrown by 2022: a textbook "needs maintenance" case |
+| 2026-12-31 | Baseline rule = NIR darkness for water + per-year Otsu on raw NDVI for vegetation | Fixed NDVI/NDWI cut-offs gave fake change between years; NDWI flagged roads; NDVI computed on normalised bands blew up for dark water |
+| 2026-12-31 | 37 ponds have almost no water in 2010 but >30% in 2022 | Most were **built after 2010** (construction or fields in 2010 imagery). Phase 9 must detect each pond's first "existing" year and not count construction→pond as change |
+| 2026-12-31 | Phase 9 must compare within one season only, and expect more shadow-water in September | Lower sun means longer shadows, which the baseline counts as water |
 | 2026-12-31 | Export result: 770/770 clips ok, 0 check problems, all 7 years have NIR | From `raw_manifest.csv` / `raw_check.csv` on Drive (`pond_project/`) |
 | 2026-12-31 | Pond size 200–50,000 m² (median about 1,800 m², roughly 42×42 m) | Smaller is too few pixels at 1 m; larger is usually a lake. The median pond plus a 25 m buffer fits one 128 px patch |
 
