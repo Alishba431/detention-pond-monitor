@@ -23,15 +23,15 @@ Work through the phases in order. Each phase has tasks, the files it produces, a
 
 ---
 
-## Phase 1: Get pond locations (OpenStreetMap)
+## Phase 1: Get pond locations (OpenStreetMap) ✅ (done 2026-12-31)
 
 - [x] Query OSM with tags `basin=detention|retention|infiltration|stormwater`, `water=basin`, `landuse=basin` (`src/osm_ponds.py`)
 - [x] Only 85 found in Milwaukee/Waukesha/Ozaukee, so Washington and Racine were added → **110 ponds**
 - [x] Keep polygons only, reproject to EPSG:26916, size filter 200–50,000 m², drop polygons nested inside another
 - [x] Stable `pond_id` from the OSM element (e.g. `w1018576789`), saved to `data/ponds.geojson`
-- [ ] **Spot-check:** open `results/ponds_review_map.html` and fill `keep` (y/n) and `note` in `data/pond_review.csv` for **all 110**
-- [ ] Re-run `python -m src.review_map` to see progress, then filter to `keep == y`
-- [ ] If fewer than about 80 remain: add `water=pond` candidates (more than 1,300 in the core counties, but noisy) and review some of them
+- [x] **Spot-check:** all 110 reviewed on the satellite map, all kept (`keep = y`)
+- [x] Review sheet filled in; `gee_export.load_ponds()` skips any `keep = n`
+- [x] ~~Add `water=pond` candidates~~: not needed, 110 kept
 
 **Done when:** about 100 checked ponds have `keep = y`.
 
