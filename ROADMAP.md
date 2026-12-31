@@ -39,17 +39,20 @@ Work through the phases in order. Each phase has tasks, the files it produces, a
 
 ## Phase 2: Export imagery (Earth Engine → Drive)
 
+Code: `src/gee_export.py`, `src/raw_check.py` · Notebook: `notebooks/02_gee_export.ipynb` (run in Colab)
+
 - [x] List the NAIP years available for Wisconsin → see the NAIP years table in the Decisions log
-- [ ] Check which years have the NIR band (`N`): the older years (2005, 2008) may be RGB only
-- [ ] Choose 3–4 years for change detection, and note each one's acquisition month
-- [ ] For each pond: buffer the polygon (e.g. 20–30 m), clip NAIP (R, G, B, NIR) and export GeoTIFF to Drive
-- [ ] Export the pond mask (polygon rasterized on the same grid) alongside each image
-- [ ] Batch the exports in a loop and track task status
-- [ ] Download and check: correct bands, no empty tiles, CRS/resolution consistent
+- [x] Write the downloader: one clip per pond per year, pond + 25 m buffer, R/G/B/N, 1 m, EPSG:26916, box snapped to whole metres so all years share one grid
+- [x] Make pond masks locally on each clip's grid (rather than exporting them from Earth Engine)
+- [x] Write the clip checker: 4 bands, uint8, CRS, 1 m, < 5% empty, NIR not zero, same grid across years
+- [ ] Run notebook 02 in Colab: band report → download all NIR years ≥ 2010 → checks
+- [ ] Record which years have NIR (especially **2010**) in the Decisions log
+- [ ] Look at the preview figure and fix or drop any pond whose outline doesn't sit on the pond
+- [ ] Copy `pond_project/raw`, `masks` and the two CSVs from Drive to `data/` locally (needed for labeling)
 
-**Files:** `data/raw/{pond_id}_{year}.tif`, `data/masks/{pond_id}_pondmask.tif`
+**Files:** `raw/{pond_id}_{year}.tif`, `masks/{pond_id}_pondmask.tif`, `raw_manifest.csv`, `raw_check.csv`
 
-**Done when:** every pond has an image for the most recent year, and the older years are exported too.
+**Done when:** every kept pond has a clip for every chosen year, and `raw_check.csv` shows no unexplained problems.
 
 ---
 
@@ -201,6 +204,8 @@ detention-pond-monitor/
 | 2026-12-31 | Never compare a June year directly with a September year | Vegetation and water levels differ by season |
 | 2026-12-31 | Study area = 5 counties (Milwaukee, Waukesha, Ozaukee, Washington, Racine) | The core 3 had only 85 tagged basins; the 2 neighbours add 25 with the same strict tags |
 | 2026-12-31 | Don't use `water=pond` (yet) | More than 1,300 features in the core counties, mixing decorative, farm and natural ponds; too slow to check. Kept in reserve |
+| 2026-12-31 | Download clips directly (`getDownloadURL`) rather than queuing Drive export tasks | Clips are tiny (median about 105×110 px, about 7.5 MB per year for all ponds); direct download is faster, resumable and needs no task monitoring |
+| 2026-12-31 | Export **every** year with NIR from 2010 on, then choose comparison years | Costs little; the choice of years can change without re-exporting |
 | 2026-12-31 | Pond size 200–50,000 m² (median about 1,800 m², roughly 42×42 m) | Smaller is too few pixels at 1 m; larger is usually a lake. The median pond plus a 25 m buffer fits one 128 px patch |
 
 ### NAIP years available over Milwaukee (from `00_setup_check`)
