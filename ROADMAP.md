@@ -73,18 +73,23 @@ Code: `src/indices.py`, `src/baseline.py` · Notebook: `notebooks/03_baseline_in
 
 ---
 
-## Phase 4: Labeling (ground truth)
+## Phase 4: Labeling (ground truth) 🔄 in progress
 
-- [ ] Choose 50–60 ponds, mixing sizes, neighborhoods and clear vs. overgrown
-- [ ] **Assign the train/val/test split by pond now**, before labeling (e.g. 70/15/15) → `data/splits.csv`
-- [ ] Import the baseline masks as drafts and correct them by hand in the labeling tool
-- [ ] Write short labeling rules (e.g. how to treat floating algae, shadows, edge pixels) and follow them consistently
-- [ ] Re-label about 5 ponds a second time on another day to measure your own consistency
-- [ ] Export the labels as single-band PNG/TIF masks aligned to the images
+Code: `src/make_splits.py`, `src/label_tool/` · Rules: `docs/labeling_rules.md`
 
-**Files:** `data/labels/{pond_id}.tif`, `data/splits.csv`, `docs/labeling_rules.md`
+- [x] **Split by pond, before labeling** → `data/splits.csv` (the script refuses to overwrite it)
+- [x] Choose 60 ponds by 2022 baseline condition, over-sampling rare types (24 open water, 14 vegetated, 12 mixed, 10 bare), spread over sizes → **41 train / 10 val / 9 test**; 49 ponds stay unlabeled (used in Phase 9)
+- [x] Build a local labeler (`python -m src.label_tool.server` → http://localhost:8765): starts from the baseline draft, true/false colour toggle, brush, fill, undo, ignore class, autosave, time log
+- [x] Write labeling rules → `docs/labeling_rules.md`
+- [ ] Label the 41 train ponds
+- [ ] Label the 10 val ponds
+- [ ] Label the 9 test ponds
+- [ ] Consistency check: relabel 5 ponds from scratch and measure agreement
+- [ ] Optional: label about 10 ponds in **2013 or 2018** as well, to test whether a model trained on 2022 works on other years
 
-**Done when:** 50+ ponds are labeled, the masks line up pixel for pixel with the images, and the split is fixed.
+**Files:** `data/labels/{pond_id}_2022.tif` (0 bare, 1 water, 2 veg, 255 ignore), `data/labels/label_log.csv`
+
+**Done when:** all 60 ponds are labeled and the consistency check is done.
 
 ---
 
@@ -216,6 +221,10 @@ detention-pond-monitor/
 | 2026-12-31 | Baseline rule = NIR darkness for water + per-year Otsu on raw NDVI for vegetation | Fixed NDVI/NDWI cut-offs gave fake change between years; NDWI flagged roads; NDVI computed on normalised bands blew up for dark water |
 | 2026-12-31 | 37 ponds have almost no water in 2010 but >30% in 2022 | Most were **built after 2010** (construction or fields in 2010 imagery). Phase 9 must detect each pond's first "existing" year and not count construction→pond as change |
 | 2026-12-31 | Phase 9 must compare within one season only, and expect more shadow-water in September | Lower sun means longer shadows, which the baseline counts as water |
+| 2026-12-31 | Label 60 ponds (2022), over-sampling vegetated/mixed/bare | Only 62 of 109 ponds are mostly open water; a plain random sample would give the models too few examples of the other classes |
+| 2026-12-31 | Split 41/10/9 by pond, fixed before labeling | Testing on unseen ponds; fixing the split first stops test ponds from influencing label decisions |
+| 2026-12-31 | Custom local labeler, not Label Studio/CVAT | Needs a true/false colour toggle and baseline drafts as a starting point; images are small with 3 classes. Label Studio needs RLE conversion for drafts and one image per task; CVAT needs Docker |
+| 2026-12-31 | Label the whole clip (pond + buffer), with an "ignore" class | The models must learn that roads and shadows outside the pond aren't water; "ignore" keeps truly ambiguous pixels out of training and scoring |
 | 2026-12-31 | Export result: 770/770 clips ok, 0 check problems, all 7 years have NIR | From `raw_manifest.csv` / `raw_check.csv` on Drive (`pond_project/`) |
 | 2026-12-31 | Pond size 200–50,000 m² (median about 1,800 m², roughly 42×42 m) | Smaller is too few pixels at 1 m; larger is usually a lake. The median pond plus a 25 m buffer fits one 128 px patch |
 
