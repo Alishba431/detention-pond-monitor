@@ -1,6 +1,7 @@
 """Phase 4: choose which ponds to label, and fix the train/val/test split BY POND before labeling.
 
-    python -m src.make_splits      → data/splits.csv  (refuses to overwrite: the split must never change)
+    python -m src.make_splits            → data/splits.csv  (refuses to overwrite: the split must never change)
+    python -m src.make_splits --reduce   → shrink to 24/6/6 within the same splits (only before labeling)
 
 Ponds are grouped by their 2022 baseline condition. Rarer conditions are over-sampled so the
 models see enough vegetated, bare and mixed ponds, not mostly open water. Within each group,
@@ -63,5 +64,41 @@ def main():
     print(pd.crosstab(lab.county, lab.split, margins=True).to_string())
 
 
+REDUCED = {"train": 24, "val": 6, "test": 6}
+
+
+def reduce(targets: dict = REDUCED):
+    """Shrink the labeled set within each existing split, keeping every condition represented.
+
+    Only allowed before any label exists (dropping a labeled pond would waste work and change
+    the split after labels were seen). Dropped ponds become 'unlabeled'; no pond changes split.
+    """
+    labels = list(Path("data/labels").glob("*.tif"))
+    if labels:
+        raise SystemExit(f"{len(labels)} labels already exist; the labeled set can't be reduced now.")
+    rng = np.random.default_rng(SEED + 1)
+    df = pd.read_csv(OUT).set_index("pond_id")
+    for split, n in targets.items():
+        grp = df[df.split == split]
+        counts = grp.condition_2022.value_counts()
+        # proportional allocation, at least 1 per condition, largest remainder for the rest
+        alloc = (counts / counts.sum() * n)
+        k = np.maximum(1, np.floor(alloc)).astype(int)
+        while k.sum() < n:
+            k[(alloc - k).idxmax()] += 1
+        while k.sum() > n:
+            k[(k - alloc).idxmax()] -= 1
+        for cond, kc in k.items():
+            ids = grp[grp.condition_2022 == cond].index.to_numpy().copy()
+            rng.shuffle(ids)
+            drop = ids[kc:]
+            df.loc[drop, ["labeled", "split"]] = [False, "unlabeled"]
+    df.reset_index().to_csv(OUT, index=False)
+    lab = df[df.labeled]
+    print(f"reduced to {len(lab)} ponds to label")
+    print(pd.crosstab(lab.condition_2022, lab.split, margins=True).to_string())
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    reduce() if "--reduce" in sys.argv else main()

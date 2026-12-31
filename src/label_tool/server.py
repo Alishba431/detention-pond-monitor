@@ -3,7 +3,8 @@
     python -m src.label_tool.server          → open http://localhost:8765
 
 Labels are saved as GeoTIFFs on the clip's grid: data/labels/{pond_id}_{year}.tif
-values: 0 bare/other, 1 water, 2 vegetation, 255 ignore (unsure; skipped in training and scoring).
+values: 0 bare/other, 1 water, 2 vegetation, 255 ignore (unsure, or outside the pond + 5 m
+labeling area; skipped in training and scoring).
 Time spent per pond is logged to data/labels/label_log.csv.
 """
 from __future__ import annotations
@@ -17,19 +18,35 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import geopandas as gpd
 import numpy as np
 import pandas as pd
 import rasterio
 from PIL import Image
+from rasterio.features import rasterize
 
 logging.getLogger("rasterio._env").setLevel(logging.ERROR)
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW, MASKS, DRAFTS, LABELS = (ROOT / "data" / d for d in ("raw", "masks", "baseline", "labels"))
+MODEL_DRAFTS = ROOT / "data" / "drafts_model"  # from src.draft_model; train/val ponds only
 SPLITS = ROOT / "data" / "splits.csv"
 HTML = Path(__file__).with_name("index.html")
 YEAR = 2022
 PORT = 8765
+LABEL_MARGIN_M = 5  # label only the pond + this margin; everything else is saved as ignore (255)
+IGNORE = 255
+_PONDS = None
+
+
+def region(pid: str, transform, shape) -> np.ndarray:
+    """Pixels to label: the pond polygon buffered by LABEL_MARGIN_M, on the clip grid."""
+    global _PONDS
+    if _PONDS is None:
+        from src.config import UTM_CRS
+        _PONDS = gpd.read_file(ROOT / "data" / "ponds.geojson").to_crs(UTM_CRS).set_index("pond_id").geometry
+    geom = _PONDS[pid].buffer(LABEL_MARGIN_M)
+    return rasterize([(geom, 1)], out_shape=shape, transform=transform, fill=0, dtype="uint8")
 
 
 def _stretch(a: np.ndarray) -> np.ndarray:
@@ -60,16 +77,23 @@ def tasks() -> list[dict]:
 def task(pid: str, draft: bool = False) -> dict:
     with rasterio.open(RAW / f"{pid}_{YEAR}.tif") as src:
         a = src.read().astype(np.float32)
+        reg = region(pid, src.transform, (src.height, src.width))
     rgb = np.dstack([_stretch(a[i]) for i in (0, 1, 2)])
     nir = np.dstack([_stretch(a[i]) for i in (3, 0, 1)])
     with rasterio.open(MASKS / f"{pid}_pondmask.tif") as src:
         mask = src.read(1)
-    lp = label_path(pid)
-    src_path, source = (lp, "saved") if lp.exists() and not draft else (DRAFTS / f"{pid}_{YEAR}.tif", "draft")
+    lp, md = label_path(pid), MODEL_DRAFTS / f"{pid}_{YEAR}.tif"
+    if lp.exists() and not draft:
+        src_path, source = lp, "saved"
+    elif md.exists():
+        src_path, source = md, "model draft"
+    else:
+        src_path, source = DRAFTS / f"{pid}_{YEAR}.tif", "baseline draft"
     with rasterio.open(src_path) as src:
         lab = src.read(1)
+    lab = np.where(reg == 1, lab, IGNORE).astype(np.uint8)
     return {"pond_id": pid, "w": int(a.shape[2]), "h": int(a.shape[1]), "rgb": _png(rgb), "nir": _png(nir),
-            "mask": mask.ravel().tolist(), "labels": lab.ravel().tolist(), "source": source}
+            "mask": mask.ravel().tolist(), "region": reg.ravel().tolist(), "labels": lab.ravel().tolist(), "source": source}
 
 
 def save(pid: str, labels: list[int], seconds: float) -> None:
@@ -77,7 +101,9 @@ def save(pid: str, labels: list[int], seconds: float) -> None:
     with rasterio.open(RAW / f"{pid}_{YEAR}.tif") as src:
         prof = src.profile
         h, w = src.height, src.width
+        reg = region(pid, src.transform, (h, w))
     arr = np.array(labels, dtype=np.uint8).reshape(h, w)
+    arr[reg == 0] = IGNORE  # outside the labeling area is never used
     if not set(np.unique(arr)) <= {0, 1, 2, 255}:
         raise ValueError("unexpected label values")
     prof = prof | {"count": 1, "dtype": "uint8", "nodata": 255, "compress": "lzw", "photometric": "MINISBLACK"}
@@ -88,7 +114,7 @@ def save(pid: str, labels: list[int], seconds: float) -> None:
     with open(log, "a") as f:
         if new:
             f.write("pond_id,year,saved_at,seconds,bare,water,veg,ignore\n")
-        c = [int((arr == v).sum()) for v in (0, 1, 2, 255)]
+        c = [int(((arr == v) & (reg == 1)).sum()) for v in (0, 1, 2, 255)]
         f.write(f"{pid},{YEAR},{time.strftime('%Y-%m-%d %H:%M:%S')},{seconds:.0f},{c[0]},{c[1]},{c[2]},{c[3]}\n")
 
 

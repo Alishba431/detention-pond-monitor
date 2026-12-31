@@ -1,8 +1,8 @@
 # Labeling rules
 
-These rules keep the 60 labeled ponds consistent. Model quality is limited by label quality, so when in doubt, follow the rule rather than your instinct for that pond, and add any new rule here.
+These rules keep the 36 labeled ponds consistent. Model quality is limited by label quality, so when in doubt, follow the rule rather than your instinct for that pond, and add any new rule here.
 
-**Image:** NAIP 2022 (June), 1 m pixels. **Area:** the whole clip (pond + 25 m buffer), not only inside the yellow outline. The models need to learn that roads and shadows outside the pond aren't water.
+**Image:** NAIP 2022 (June), 1 m pixels. **Area:** only the **bright area**: the pond outline plus 5 m around it. Everything outside is darkened, can't be painted, and is saved as *ignore*.
 
 ## Classes
 
@@ -27,15 +27,15 @@ These rules keep the 60 labeled ponds consistent. Model quality is limited by la
 7. **Wet mud vs. shallow water:** dark and smooth is water; lighter, textured or cracked is bare.
 8. **Dry basin with grass:** vegetation. Dry basin with bare graded soil (new construction): bare.
 9. **Sun glint (bright white spot on water):** water.
-10. **Cars, buildings, roads:** bare/other. No need to be precise outside the buffer, but don't leave road pixels as water.
+10. **Cars, paths, roads inside the bright area:** bare/other. Don't leave them as water.
 
 ## Workflow per pond (about 3–6 minutes)
 
-1. The pond opens with the **baseline draft**. Don't relabel from scratch; correct it.
+1. The pond opens with a **draft** (the status bar says which: *baseline draft* or *model draft*). Don't relabel from scratch; correct it. After your first ~10 ponds, the drafts for train/val ponds come from a model trained on your labels and should need fewer fixes. Test ponds always start from the baseline draft (so the test isn't tilted toward the model).
 2. Toggle **V** a few times to compare true and false colour.
 3. Hold **H** to hide labels and see the image underneath.
 4. Use **Fill (F)** for big wrong areas (e.g. a road labeled water: select class 3, fill on the road), then the **Brush (B)** for edges. `[` and `]` change the brush size.
-5. Check the pond interior first (it matters most), then the buffer.
+5. Check the pond interior first, then the 5 m edge band.
 6. **S** to save. Moving to the next pond (**N**) saves automatically.
 
 ## Order
@@ -44,4 +44,4 @@ Label the **train** ponds first, then **val**, then **test** (the list is alread
 
 ## Consistency check
 
-After about 40 ponds, relabel **5 ponds a second time** (reset to draft first) without looking at your first version. The agreement between the two versions tells us how good the labels can possibly be, and gives an honest upper limit on model scores.
+After about 25 ponds, relabel **4 ponds a second time** (reset to draft first) without looking at your first version. The agreement between the two versions tells us how good the labels can possibly be, and gives an honest upper limit on model scores.

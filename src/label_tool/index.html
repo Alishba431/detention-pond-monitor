@@ -38,7 +38,7 @@
 </head>
 <body>
 <div id="side">
-  <h1>Pond labeler · 2022</h1>
+  <h1>Pond labeler · 2022</h1><div id="progress2" style="margin:0 14px 6px;color:#9aa3af;font-size:12px">label inside the bright area only (pond + 5 m)</div>
   <div id="progress"></div>
   <div id="bar"><div></div></div>
   <div id="list"></div>
@@ -75,7 +75,7 @@
 <script>
 const COLORS = {0:[217,165,96], 1:[31,111,255], 2:[46,204,64], 255:[255,43,214]};
 const KEYCLS = {"1":1, "2":2, "3":0, "4":255};
-let T = [], cur = -1, task = null, lab = null, mask = null, W = 0, H = 0;
+let T = [], cur = -1, task = null, lab = null, mask = null, reg = null, W = 0, H = 0;
 let cls = 1, tool = "brush", size = 4, view = "rgb", showOutline = true, alpha = 0.45, hide = false;
 let scale = 6, dirty = false, undo = [], painting = false, started = 0, imgs = {};
 const $ = id => document.getElementById(id);
@@ -103,7 +103,7 @@ async function open(i) {
   cur = i; renderList();
   $("info").textContent = "loading…";
   task = await (await fetch("/api/task/" + T[i].pond_id)).json();
-  W = task.w; H = task.h; lab = Uint8Array.from(task.labels); mask = Uint8Array.from(task.mask);
+  W = task.w; H = task.h; lab = Uint8Array.from(task.labels); mask = Uint8Array.from(task.mask); reg = Uint8Array.from(task.region);
   undo = []; dirty = false; started = Date.now();
   imgs = {};
   await Promise.all(["rgb", "nir"].map(k => new Promise(r => { const im = new Image(); im.onload = r; im.src = task[k]; imgs[k] = im; })));
@@ -121,7 +121,10 @@ function draw() {
 }
 function drawLabels() {
   const off = new OffscreenCanvas(W, H), og = off.getContext("2d"), id = og.createImageData(W, H);
-  for (let k = 0; k < W * H; k++) { const c = COLORS[lab[k]]; id.data.set([c[0], c[1], c[2], hide ? 0 : Math.round(alpha * 255)], 4 * k); }
+  for (let k = 0; k < W * H; k++) {
+    if (!reg[k]) { id.data.set([10, 12, 16, 170], 4 * k); continue; }  // outside labeling area: darkened
+    const c = COLORS[lab[k]]; id.data.set([c[0], c[1], c[2], hide ? 0 : Math.round(alpha * 255)], 4 * k);
+  }
   og.putImageData(id, 0, 0);
   const g = cLab.getContext("2d"); g.imageSmoothingEnabled = false; g.clearRect(0, 0, cLab.width, cLab.height); g.drawImage(off, 0, 0, W * scale, H * scale);
 }
@@ -139,7 +142,7 @@ function drawOutline() {
   }
 }
 function status() {
-  const n = [0, 1, 2, 255].map(v => lab.reduce((s, x) => s + (x === v), 0));
+  const n = [0, 1, 2, 255].map(v => lab.reduce((s, x, k) => s + (reg[k] && x === v), 0));
   const t = T[cur];
   $("info").innerHTML = `<b>${t.pond_id}</b> · ${t.split} · ${W}×${H} px · from <b>${task.source}</b> · water ${n[1]} · veg ${n[2]} · bare ${n[0]} · ignore ${n[3]}` +
     (dirty ? ` · <span class="dirty">unsaved</span>` : "");
@@ -150,14 +153,15 @@ function paint(x, y) {
   const r = size / 2;
   for (let j = Math.floor(y - r); j <= Math.ceil(y + r); j++) for (let i = Math.floor(x - r); i <= Math.ceil(x + r); i++) {
     if (i < 0 || j < 0 || i >= W || j >= H) continue;
-    if ((i + 0.5 - (x + 0.5)) ** 2 + (j + 0.5 - (y + 0.5)) ** 2 <= r * r + 0.25) lab[j * W + i] = cls;
+    if (reg[j * W + i] && (i + 0.5 - (x + 0.5)) ** 2 + (j + 0.5 - (y + 0.5)) ** 2 <= r * r + 0.25) lab[j * W + i] = cls;
   }
 }
 function fill(x, y) {
+  if (!reg[y * W + x]) return;
   const from = lab[y * W + x]; if (from === cls) return;
   const st = [[x, y]];
   while (st.length) {
-    const [i, j] = st.pop(); if (i < 0 || j < 0 || i >= W || j >= H || lab[j * W + i] !== from) continue;
+    const [i, j] = st.pop(); if (i < 0 || j < 0 || i >= W || j >= H || !reg[j * W + i] || lab[j * W + i] !== from) continue;
     lab[j * W + i] = cls; st.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
   }
 }

@@ -75,21 +75,24 @@ Code: `src/indices.py`, `src/baseline.py` · Notebook: `notebooks/03_baseline_in
 
 ## Phase 4: Labeling (ground truth) 🔄 in progress
 
-Code: `src/make_splits.py`, `src/label_tool/` · Rules: `docs/labeling_rules.md`
+Code: `src/make_splits.py`, `src/label_tool/`, `src/draft_model.py` · Rules: `docs/labeling_rules.md`
 
-- [x] **Split by pond, before labeling** → `data/splits.csv` (the script refuses to overwrite it)
-- [x] Choose 60 ponds by 2022 baseline condition, over-sampling rare types (24 open water, 14 vegetated, 12 mixed, 10 bare), spread over sizes → **41 train / 10 val / 9 test**; 49 ponds stay unlabeled (used in Phase 9)
-- [x] Build a local labeler (`python -m src.label_tool.server` → http://localhost:8765): starts from the baseline draft, true/false colour toggle, brush, fill, undo, ignore class, autosave, time log
-- [x] Write labeling rules → `docs/labeling_rules.md`
-- [ ] Label the 41 train ponds
-- [ ] Label the 10 val ponds
-- [ ] Label the 9 test ponds
-- [ ] Consistency check: relabel 5 ponds from scratch and measure agreement
-- [ ] Optional: label about 10 ponds in **2013 or 2018** as well, to test whether a model trained on 2022 works on other years
+**Smaller plan (2026-12-31):** 36 ponds, pond + 5 m only, model-made drafts after the first 10. About 1.5–2 h in total.
 
-**Files:** `data/labels/{pond_id}_2022.tif` (0 bare, 1 water, 2 veg, 255 ignore), `data/labels/label_log.csv`
+- [x] **Split by pond, before labeling** → `data/splits.csv`
+- [x] Reduced from 60 to **36 ponds: 24 train / 6 val / 6 test** inside the same splits, every condition still in each split (`python -m src.make_splits --reduce`)
+- [x] Local labeler (`python -m src.label_tool.server` → http://localhost:8765); labels only the **pond + 5 m**, the rest is saved as ignore
+- [x] Model-assisted drafts (`python -m src.draft_model`): a quick RF learns from labeled train ponds and drafts the unlabeled **train/val** ponds; **test ponds keep baseline drafts**
+- [x] Labeling rules → `docs/labeling_rules.md`
+- [ ] Label the first **10 train ponds** → ask Claude to check them and run `src.draft_model`
+- [ ] Label the remaining 14 train ponds
+- [ ] Label the 6 val ponds
+- [ ] Label the 6 test ponds
+- [ ] Consistency check: relabel 4 ponds from the draft and measure agreement
 
-**Done when:** all 60 ponds are labeled and the consistency check is done.
+**Files:** `data/labels/{pond_id}_2022.tif` (0 bare, 1 water, 2 veg, 255 ignore/outside), `data/labels/label_log.csv`, tracked in git
+
+**Done when:** all 36 ponds are labeled and the consistency check is done.
 
 ---
 
@@ -225,6 +228,8 @@ detention-pond-monitor/
 | 2026-12-31 | Split 41/10/9 by pond, fixed before labeling | Testing on unseen ponds; fixing the split first stops test ponds from influencing label decisions |
 | 2026-12-31 | Custom local labeler, not Label Studio/CVAT | Needs a true/false colour toggle and baseline drafts as a starting point; images are small with 3 classes. Label Studio needs RLE conversion for drafts and one image per task; CVAT needs Docker |
 | 2026-12-31 | Label the whole clip (pond + buffer), with an "ignore" class | The models must learn that roads and shadows outside the pond aren't water; "ignore" keeps truly ambiguous pixels out of training and scoring |
+| 2026-12-31 | Shrink labeling: 36 ponds (24/6/6), pond + 5 m only | Cuts labeling from about 4–5 h to about 1.5–2 h. The condition mix is kept; the smaller dataset goes in the limitations. Scores are computed on the pond + 5 m area, which is the area the condition fractions use |
+| 2026-12-31 | Model-made drafts for train/val only; test ponds start from baseline drafts | Correcting a model's draft can pull labels toward that model. Keeping test on baseline drafts means any such bias favours the baseline, which is conservative for the claim "ML beats baseline" |
 | 2026-12-31 | Export result: 770/770 clips ok, 0 check problems, all 7 years have NIR | From `raw_manifest.csv` / `raw_check.csv` on Drive (`pond_project/`) |
 | 2026-12-31 | Pond size 200–50,000 m² (median about 1,800 m², roughly 42×42 m) | Smaller is too few pixels at 1 m; larger is usually a lake. The median pond plus a 25 m buffer fits one 128 px patch |
 
