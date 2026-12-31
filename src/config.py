@@ -3,8 +3,15 @@
 # Fill in your Google Cloud project ID after registering it for Earth Engine.
 GEE_PROJECT = "deft-set-496720-n3"
 
-# Study area: Milwaukee, Waukesha and Ozaukee counties (WI)
-COUNTIES = ["Milwaukee County, Wisconsin", "Waukesha County, Wisconsin", "Ozaukee County, Wisconsin"]
+# Study area: Milwaukee metro (WI). Washington and Racine added because the
+# first three counties had only 85 basins tagged in OSM.
+COUNTIES = [
+    "Milwaukee County, Wisconsin",
+    "Waukesha County, Wisconsin",
+    "Ozaukee County, Wisconsin",
+    "Washington County, Wisconsin",
+    "Racine County, Wisconsin",
+]
 MILWAUKEE_CENTER = (-87.9065, 43.0389)  # lon, lat
 
 # Imagery

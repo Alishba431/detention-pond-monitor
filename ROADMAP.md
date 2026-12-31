@@ -25,13 +25,15 @@ Work through the phases in order. Each phase has tasks, the files it produces, a
 
 ## Phase 1: Get pond locations (OpenStreetMap)
 
-- [ ] Query OSM for the Milwaukee area (Milwaukee, Waukesha and Ozaukee counties) with tags `basin=detention`, `landuse=basin`, and also `water=basin` / `basin=retention` to compare
-- [ ] Keep polygons only (drop points/lines) and reproject to EPSG:26916 (UTM 16N) to compute area
-- [ ] Filter by size: drop very small (< ~200 m²) and very large polygons
-- [ ] Spot-check about 20 on satellite basemap and drop ones that aren't ponds
-- [ ] Give each pond a stable `pond_id` and save as `data/ponds.geojson`
+- [x] Query OSM with tags `basin=detention|retention|infiltration|stormwater`, `water=basin`, `landuse=basin` (`src/osm_ponds.py`)
+- [x] Only 85 found in Milwaukee/Waukesha/Ozaukee, so Washington and Racine were added → **110 ponds**
+- [x] Keep polygons only, reproject to EPSG:26916, size filter 200–50,000 m², drop polygons nested inside another
+- [x] Stable `pond_id` from the OSM element (e.g. `w1018576789`), saved to `data/ponds.geojson`
+- [ ] **Spot-check:** open `results/ponds_review_map.html` and fill `keep` (y/n) and `note` in `data/pond_review.csv` for **all 110**
+- [ ] Re-run `python -m src.review_map` to see progress, then filter to `keep == y`
+- [ ] If fewer than about 80 remain: add `water=pond` candidates (more than 1,300 in the core counties, but noisy) and review some of them
 
-**Done when:** `ponds.geojson` holds about 100–150 checked pond polygons with `pond_id` and area.
+**Done when:** about 100 checked ponds have `keep = y`.
 
 ---
 
@@ -197,6 +199,9 @@ detention-pond-monitor/
 | 2026-12-31 | Main change comparison uses **June** years: 2010 → 2013 → 2022 (if 2010 has NIR) | Same season avoids false change; spans 12 years |
 | 2026-12-31 | Secondary series uses **September** years: 2015 → 2018 → 2020 | Same season within itself; checks whether the June-series trends hold up |
 | 2026-12-31 | Never compare a June year directly with a September year | Vegetation and water levels differ by season |
+| 2026-12-31 | Study area = 5 counties (Milwaukee, Waukesha, Ozaukee, Washington, Racine) | The core 3 had only 85 tagged basins; the 2 neighbours add 25 with the same strict tags |
+| 2026-12-31 | Don't use `water=pond` (yet) | More than 1,300 features in the core counties, mixing decorative, farm and natural ponds; too slow to check. Kept in reserve |
+| 2026-12-31 | Pond size 200–50,000 m² (median about 1,800 m², roughly 42×42 m) | Smaller is too few pixels at 1 m; larger is usually a lake. The median pond plus a 25 m buffer fits one 128 px patch |
 
 ### NAIP years available over Milwaukee (from `00_setup_check`)
 
