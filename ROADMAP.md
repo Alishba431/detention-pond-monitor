@@ -8,14 +8,14 @@ Work through the phases in order. Each phase has tasks, the files it produces, a
 
 ---
 
-## Phase 0: Setup
+## Phase 0: Setup ✅ (done 2026-12-31)
 
 - [x] Create a GitHub repo `detention-pond-monitor` and push this folder
 - [x] Sign up for Google Earth Engine (noncommercial/research) and create a Cloud project (`deft-set-496720-n3`, Community tier)
-- [ ] Test Earth Engine in Colab: `ee.Authenticate()`, `ee.Initialize(project=...)`
-- [ ] Make a Google Drive folder `pond_project/` for exports
+- [x] Test Earth Engine in Colab: `ee.Authenticate()`, `ee.Initialize(project=...)`
+- [x] Make a Google Drive folder `pond_project/` for exports
 - [x] Create the folder structure (below) and a `requirements.txt`
-- [ ] Choose a labeling tool (Label Studio, CVAT or labelme) and install it
+- [ ] ~~Choose a labeling tool~~ → moved to Phase 4 (depends on how baseline drafts look)
 
 **Packages:** `earthengine-api geemap geopandas rasterio numpy scikit-learn torch segmentation-models-pytorch albumentations folium osmnx matplotlib`
 
@@ -37,7 +37,8 @@ Work through the phases in order. Each phase has tasks, the files it produces, a
 
 ## Phase 2: Export imagery (Earth Engine → Drive)
 
-- [ ] List the NAIP years available for Wisconsin (check the collection; it's roughly every 2–3 years)
+- [x] List the NAIP years available for Wisconsin → see the NAIP years table in the Decisions log
+- [ ] Check which years have the NIR band (`N`): the older years (2005, 2008) may be RGB only
 - [ ] Choose 3–4 years for change detection, and note each one's acquisition month
 - [ ] For each pond: buffer the polygon (e.g. 20–30 m), clip NAIP (R, G, B, NIR) and export GeoTIFF to Drive
 - [ ] Export the pond mask (polygon rasterized on the same grid) alongside each image
@@ -190,4 +191,23 @@ detention-pond-monitor/
 
 | Date | Decision | Why |
 |------|----------|-----|
-|      |          |     |
+| 2026-12-31 | Earth Engine project `deft-set-496720-n3`, Community tier | Free, no billing account, and the quota is far above what this project needs |
+| 2026-12-31 | Latest NAIP image has bands `['R','G','B','N']` | NIR is available, so NDVI/NDWI work |
+| 2026-12-31 | Label and train on **2022** imagery | The most recent year, and it was taken in June, when plants are in full leaf |
+| 2026-12-31 | Main change comparison uses **June** years: 2010 → 2013 → 2022 (if 2010 has NIR) | Same season avoids false change; spans 12 years |
+| 2026-12-31 | Secondary series uses **September** years: 2015 → 2018 → 2020 | Same season within itself; checks whether the June-series trends hold up |
+| 2026-12-31 | Never compare a June year directly with a September year | Vegetation and water levels differ by season |
+
+### NAIP years available over Milwaukee (from `00_setup_check`)
+
+| Year | Month | Season group |
+|------|-------|--------------|
+| 2005 | Jun | June (NIR unlikely) |
+| 2008 | Jul | ~June (NIR unknown) |
+| 2010 | Jun | June |
+| 2013 | Jun | June |
+| 2015 | Sep | September |
+| 2017 | Sep | September |
+| 2018 | Sep | September |
+| 2020 | Sep | September |
+| 2022 | Jun | June |
