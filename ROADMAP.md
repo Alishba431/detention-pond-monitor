@@ -157,15 +157,25 @@ Texture features help most (+0.04 mIoU); the top features are NDVI, NDWI and NIR
 
 ---
 
-## Phase 8: Evaluation
+## Phase 8: Evaluation ✅
 
-- [ ] For each method (threshold, RF, U-Net): per-class IoU, per-class F1, mean IoU, confusion matrix
-- [ ] Evaluate **only on test ponds** and only inside the pond buffer
-- [ ] Make a results table → `results/metrics.csv` and a markdown table for the README
-- [ ] Make a figure comparing all 3 methods on 4–6 ponds (include hard cases: shadows, edges)
-- [ ] Write down the failure cases and their likely causes
+- [x] For each method (threshold, RF, U-Net): per-class IoU, per-class F1, mean IoU, confusion matrix (`src/evaluate.py`)
+- [x] Evaluate **only on test ponds** and only inside the pond buffer (labels are *ignore* outside pond + 5 m)
+- [x] Make a results table → `results/metrics.csv` and a markdown table for the README (`results/metrics.md`)
+- [x] Make a figure comparing all 3 methods on the 6 test ponds → `results/figures/phase8_test_comparison.png`
+- [x] Write down the failure cases and their likely causes (in `results/metrics.md`)
 
 **Done when:** you have the three-way comparison table and it answers research question 2.
+
+**Result (test, 6 ponds, 12,094 labeled pixels, first and only look at the test set):**
+
+| Method | mIoU (95% CI over ponds) | IoU bare | IoU water | IoU veg | Accuracy |
+|---|---|---|---|---|---|
+| Threshold baseline | **0.922** (0.83–0.99) | **0.902** | **0.939** | **0.927** | **0.962** |
+| Random Forest | 0.861 (0.77–0.94) | 0.865 | 0.897 | 0.819 | 0.932 |
+| U-Net | 0.719 (0.59–0.84) | 0.604 | 0.874 | 0.680 | 0.866 |
+
+**Answer to research question 2 (do learned models beat an index threshold?):** not with this data. The U-Net is clearly worse on both val and test. Baseline and RF swap places between val and test, and that swap follows where the labels' drafts came from (val labels agree 99.1% with the draft RF; test labels 96.2% with the baseline). Label-source bias is as large as the gap between the two methods, so they cannot be separated. Separating them needs test labels drawn from scratch (no draft), ideally by a person.
 
 ---
 
@@ -268,6 +278,7 @@ detention-pond-monitor/
 | 2027-01-01 | RF val mIoU 0.964 vs baseline 0.931 | Both are inflated: val labels were edited from RF drafts, so the RF partly scores against its own style, and the baseline was the labels' earlier starting point. The gain on bare (+0.06) and vegetation (+0.03) is the real signal. Test labels started from baseline drafts, so Phase 8 leans the other way (towards the baseline); a harder test for the RF |
 | 2027-01-01 | U-Net trained locally on CPU instead of Colab; whole-pond inference instead of tile stitching | 50 tiles train in minutes on 8 CPU cores, so Colab/Drive adds nothing. Clips are ≤ 505 px, so the fully convolutional net can see the whole clip at once: same result as stitching, no seams |
 | 2027-01-01 | U-Net val mIoU 0.727, far below RF (0.964) and baseline (0.931); stopped tuning after 2 rounds | Too little data for a CNN (24 ponds, 50 mostly overlapping tiles), and the labels were edited from pixel-level drafts, which favours per-pixel methods. Adding NDVI/NDWI channels, lower lr and Dice loss did not help. Kept as a finding rather than tuned further against val. More labeled ponds (or pretraining on baseline pseudo-labels from the 73 unlabeled ponds) is the obvious next step |
+| 2027-01-01 | Test set scored once, after all models were fixed: baseline 0.922, RF 0.861, U-Net 0.719 mIoU | Reported as is. Because of draft anchoring (see Phase 8), the honest claim is "baseline ≈ RF > U-Net", not "baseline > RF". Recommended fix: relabel the 6 test ponds from a blank canvas and rescore (can be combined with the Phase 4 consistency check) |
 | 2027-01-01 | Train is veg-heavy (55%), val/test water-heavy (48–57%) | Small splits; two big vegetated train ponds hold ~42% of train pixels. Report per-class IoU, not just pixel accuracy, and consider class weights in Phase 6–7 |
 
 ### NAIP years available over Milwaukee (from `00_setup_check`)
