@@ -1,47 +1,95 @@
 # Detention Pond Monitor
 
-Automated condition assessment of stormwater detention ponds in the Milwaukee, WI region, using NAIP aerial imagery and machine learning.
+Automated condition assessment of stormwater detention ponds around Milwaukee, WI, from NAIP aerial imagery (1 m, R/G/B/NIR).
 
-Every pixel in a pond is classified as **open water**, **vegetation** or **bare ground/sediment**. Comparing several NAIP years then flags ponds that are overgrowing or filling in.
+Every pixel inside a pond is classified as **open water**, **vegetation** or **bare ground/sediment**. Comparing NAIP years from 2010 to 2022 then flags ponds that are overgrowing, drying out or filling with sediment, which are the usual signs that a pond needs maintenance.
 
-> Work in progress. See [ROADMAP.md](ROADMAP.md) for the plan and current phase.
+**[Interactive condition map](results/pond_map.html)** (download and open in a browser) · **[Write-up](docs/writeup.md)** · **[Roadmap and decisions log](ROADMAP.md)**
 
-## Data
-- **Pond locations:** OpenStreetMap (`basin=detention`, `landuse=basin`)
-- **Imagery:** NAIP (about 1 m, R/G/B/NIR) via Google Earth Engine
+![Condition map](results/figures/phase10_map_screenshot.jpg)
 
-## Methods
-1. NDVI/NDWI threshold baseline
-2. Random Forest on per-pixel features
-3. U-Net (ResNet18 encoder)
+## Results
 
-Evaluated with per-class IoU/F1 on ponds held out from training.
-
-## Results (2022, 6 held-out test ponds)
+### 1. Segmentation: three methods on 6 held-out test ponds (2022)
 
 | Method | mIoU (95% CI over ponds) | IoU bare | IoU water | IoU veg |
 |---|---|---|---|---|
-| Threshold baseline | 0.922 (0.83–0.99) | 0.902 | 0.939 | 0.927 |
-| Random Forest | 0.861 (0.77–0.94) | 0.865 | 0.897 | 0.819 |
-| U-Net | 0.719 (0.59–0.84) | 0.604 | 0.874 | 0.680 |
+| NDVI / NIR threshold baseline | 0.922 (0.83–0.99) | 0.902 | 0.939 | 0.927 |
+| Random Forest (per-pixel spectral + texture features) | 0.861 (0.77–0.94) | 0.865 | 0.897 | 0.819 |
+| U-Net (ResNet18 encoder, ImageNet weights) | 0.719 (0.59–0.84) | 0.604 | 0.874 | 0.680 |
 
-The U-Net is clearly worst: 36 labeled ponds are too few for it. The baseline and the Random Forest **cannot be separated** with these labels. Labels were corrected from automatic drafts, and each split agrees most with the method that drafted it (the RF wins on validation, the baseline on test). All labels were made by an AI assistant (Claude) and have not yet been checked by a person. Details and failure cases: [results/metrics.md](results/metrics.md).
+* The **U-Net is clearly worst**. 36 labeled ponds (50 training tiles) are too few for it, and it underfits even its own training tiles.
+* **The baseline and the Random Forest cannot be separated** with these labels. Every label was corrected from an automatic draft, and each split agrees most with the method that drafted it. On validation (RF drafts) the RF wins, 0.964 vs 0.931. On test (baseline drafts) the baseline wins.
+* All labels were made by an AI assistant (Claude) in a labeling tool, following [docs/labeling_rules.md](docs/labeling_rules.md), and have **not yet been checked by a person**. The scores measure agreement with those labels.
+
+More detail, per-pond scores and failure cases are in [results/metrics.md](results/metrics.md).
 
 ![Test ponds: label vs three methods](results/figures/phase8_test_comparison.png)
 
-## Repository layout
-```
-notebooks/   numbered notebooks, run in order
-src/         shared code and config
-data/        local data (large files are git-ignored)
-docs/        labeling rules, write-up
-results/     metrics, figures, map
-```
+### 2. Condition, 2010 → 2022 (109 ponds)
 
-## Setup
-Notebooks are written for Google Colab. To run locally:
+The comparison runs from each pond's first built June image (2010 or 2013) to June 2022. June and September images are never compared with each other.
+
+| Condition | Rule | Ponds | High confidence¹ |
+|---|---|---|---|
+| Needs maintenance | vegetation +20 points or water −20 points | 13 | 5 |
+| Watch | 10–20 point change | 9 | 1 |
+| Other change | large change that is not decline (mostly ponds built after 2010) | 49 | 49 |
+| Good | < 10 point change | 34 | 19 |
+| Too new to compare | built after 2013 | 4 | – |
+
+¹ The Random Forest, run on the same years, gives the same category.
+
+Visual check ([results/phase9_visual_check.csv](results/phase9_visual_check.csv)): 4 of 5 high-confidence maintenance flags are real changes, and 8 of 10 randomly chosen "good" ponds are stable. Low-confidence flags are often caused by tree shadow, so treat them as "check by eye".
+
+![Before/after example](results/figures/before_after/w561838028.png)
+
+## Data
+
+* **Pond locations:** OpenStreetMap (`basin=detention`, `basin=retention`, `water=basin`, …) in Milwaukee, Waukesha, Ozaukee, Washington and Racine counties. 110 candidates were reviewed by eye and 109 kept.
+* **Imagery:** NAIP via Google Earth Engine, clipped to pond + 25 m on a UTM 16N (EPSG:26916) 1 m grid. Years with NIR: June 2010, 2013, 2022; July–September 2015, 2017, 2018, 2020.
+* **Labels:** 36 ponds (24 train / 6 val / 6 test, split by pond), 2022 only, classes bare / water / vegetation / ignore.
+
+## How to reproduce
+
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
+pip install torch==2.16.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 ```
-You need a Google Earth Engine account and a Cloud project registered for Earth Engine. Set its ID in `src/config.py`.
+
+Earth Engine needs a Google Cloud project registered for Earth Engine; put its ID in `src/config.py`. Then run these steps from the repo root, in order:
+
+| Phase | Command | Output |
+|---|---|---|
+| 1 Ponds | `python -m src.osm_ponds` then `python -m src.review_map` (fill in `keep` in `data/pond_review.csv`) | `data/ponds.geojson`, review map |
+| 2 Imagery | `notebooks/02_gee_export.ipynb` (Colab) or `src.gee_export` locally; then `python -m src.raw_check` | `data/raw/`, `data/masks/`, manifests |
+| 3 Baseline | `python -m src.baseline` | `data/baseline/`, `results/baseline_*` |
+| 4 Splits + labels | `python -m src.make_splits`; `python -m src.label_tool.server` (labeling tool at http://localhost:8765); `python -m src.draft_model` for model drafts | `data/splits.csv`, `data/labels/` (in git) |
+| 5 Patches | `python -m src.make_patches` | `data/patches/` |
+| 6 Random Forest | `python -m src.rf_model` | `models/rf.pkl`, `results/rf_*` |
+| 7 U-Net | `python -m src.unet` (CPU, ~40 min; uses a GPU if present) | `models/unet_best.pt`, `results/unet_*` |
+| 8 Evaluation | `python -m src.evaluate` | `results/metrics*`, comparison figure |
+| 9 Change | `python -m src.change` | `results/pond_condition.csv`, before/after figures |
+| 10 Map | `python -m src.pond_map` | `results/pond_map.html` |
+
+The labels in `data/labels/` and the splits are committed, so you can skip labeling and start at Phase 5 once the imagery is downloaded. Random seeds are fixed. The U-Net on a GPU may differ slightly from the CPU run.
+
+## Limitations
+
+* **AI-made labels, anchored to drafts.** No person has checked the labels yet, and the test labels favour the baseline. A fair comparison needs test ponds labeled from a blank canvas by a person.
+* **Small dataset.** 36 labeled ponds, 6 of them in the test set, so the confidence intervals are wide.
+* **Shadows vs dark water.** Tree and building shadows are the main source of false flags.
+* **Mixed pixels at 1 m.** Narrow vegetated banks are 1–3 pixels wide.
+* **NAIP differences between years** (sensor, sun angle, season). Comparisons stay within one season, and the baseline is refit for each year.
+* **New ponds.** Ponds built on farm fields are not detected as new; they show up as "good" or "other change".
+* **OSM coverage.** Tags are incomplete, so some ponds are missing or mis-tagged.
+
+## Repository layout
+```
+notebooks/   00–03: setup check, OSM ponds, Earth Engine export (Colab), baseline exploration
+src/         every pipeline step (python -m src.<step>) and the labeling tool
+data/        ponds.geojson, splits, labels (in git); imagery and predictions are git-ignored
+docs/        labeling rules, write-up
+results/     metrics, figures, condition table, map
+```

@@ -212,15 +212,17 @@ Texture features help most (+0.04 mIoU); the top features are NDVI, NDWI and NIR
 
 ---
 
-## Phase 10: Map and write-up
+## Phase 10: Map and write-up ✅
 
-- [ ] Folium map: ponds colored by condition, with a popup showing pond_id, fractions per year and a thumbnail → `results/pond_map.html`
-- [ ] README: overview, data sources, how to reproduce (notebook order), results table, map screenshot, limitations
-- [ ] 1–2 page write-up: question, data, methods, results, limitations, next steps
-- [ ] Clean the notebooks so they run top to bottom, then pin package versions
-- [ ] Fill in the statement sentence with the real numbers (`[X]` IoU, `[Y]` baseline, `[N]` years)
+- [x] Folium map: ponds colored by condition, with a popup showing pond_id, fractions per year and a thumbnail → `results/pond_map.html` (`src/pond_map.py`)
+- [x] README: overview, data sources, how to reproduce (step order), results table, map screenshot, limitations
+- [x] 1–2 page write-up: question, data, methods, results, limitations, next steps → `docs/writeup.md`
+- [x] Notebooks 00–03 have no saved errors; later phases are `python -m src.<step>` scripts. Package versions pinned in `requirements.txt` (Python 3.12.3)
+- [x] Fill in the statement sentence with the real numbers (in `docs/writeup.md`: RF 0.86 vs baseline 0.92 test mIoU, 7 NAIP years 2010–2022, 5 high-confidence maintenance flags, 4 confirmed)
 
 **Done when:** someone else could clone the repo, follow the README and get the same results.
+
+**Still open (optional, improves the result):** Phase 4 consistency check, and human relabeling of the 6 test ponds from a blank canvas (see Phase 8).
 
 ---
 
