@@ -135,15 +135,25 @@ Texture features help most (+0.04 mIoU); the top features are NDVI, NDWI and NIR
 
 ---
 
-## Phase 7: U-Net
+## Phase 7: U-Net ✅
 
-- [ ] `segmentation_models_pytorch.Unet(encoder="resnet18", encoder_weights="imagenet", in_channels=4, classes=3)`
-- [ ] Augment with flips, 90° rotations and light brightness changes
-- [ ] Loss: cross-entropy (try adding Dice if classes are imbalanced)
-- [ ] Train on Colab, choose the best epoch by val IoU, and save checkpoints to Drive
-- [ ] Predict on the test ponds (stitch tiles back to full ponds)
+- [x] `segmentation_models_pytorch.Unet(encoder="resnet18", encoder_weights="imagenet", in_channels=4, classes=3)` (`src/unet.py`)
+- [x] Augment with flips, 90° rotations and light brightness changes
+- [x] Loss: cross-entropy (CE + Dice tried in round 1: no gain)
+- [x] ~~Train on Colab~~ Trained locally on CPU (50 tiles, ~5 s/epoch); best epoch chosen by val mIoU; checkpoint `models/unet_best.pt`
+- [x] Predict on the test ponds at full-pond scale (whole clip in one pass, mirror-padded to a multiple of 32, so no stitching; not yet scored)
 
 **Done when:** the best checkpoint is saved and test predictions exist at full-pond scale.
+
+**Result (val, 6 ponds, whole-pond scoring as in Phase 6):**
+
+| Model | mIoU | IoU bare | IoU water | IoU veg | Accuracy |
+|-------|------|----------|-----------|---------|----------|
+| Threshold baseline | 0.931 | 0.900 | 0.969 | 0.924 | 0.969 |
+| Random Forest | **0.964** | **0.963** | **0.971** | **0.958** | **0.982** |
+| U-Net (4 bands, lr 1e-3, epoch 38) | 0.727 | 0.565 | 0.887 | 0.731 | 0.865 |
+
+12 runs in two rounds (`results/unet_runs*.csv`, curves in `results/figures/phase7_unet_curves.png`). Best val mIoU stayed between 0.63 and 0.73 whatever the loss, learning rate or extra NDVI/NDWI channels; the model underfits even its own training tiles (0.84 mIoU).
 
 ---
 
@@ -256,6 +266,8 @@ detention-pond-monitor/
 | 2027-01-01 | Patches: 128×128, train stride 64 / val-test stride 128; small clips mirror-padded with *ignore* labels; tiles dropped if < 5% of their real area is labeled | Most clips are smaller than one tile. Mirror padding gives the U-Net plausible context without ever scoring it |
 | 2027-01-01 | Normalisation stats per **year**, always from the 24 train ponds; images stored raw, normalised on load | No val/test leakage; the same train ponds put 2010–2020 imagery on the same scale for Phase 9 |
 | 2027-01-01 | RF val mIoU 0.964 vs baseline 0.931 | Both are inflated: val labels were edited from RF drafts, so the RF partly scores against its own style, and the baseline was the labels' earlier starting point. The gain on bare (+0.06) and vegetation (+0.03) is the real signal. Test labels started from baseline drafts, so Phase 8 leans the other way (towards the baseline); a harder test for the RF |
+| 2027-01-01 | U-Net trained locally on CPU instead of Colab; whole-pond inference instead of tile stitching | 50 tiles train in minutes on 8 CPU cores, so Colab/Drive adds nothing. Clips are ≤ 505 px, so the fully convolutional net can see the whole clip at once: same result as stitching, no seams |
+| 2027-01-01 | U-Net val mIoU 0.727, far below RF (0.964) and baseline (0.931); stopped tuning after 2 rounds | Too little data for a CNN (24 ponds, 50 mostly overlapping tiles), and the labels were edited from pixel-level drafts, which favours per-pixel methods. Adding NDVI/NDWI channels, lower lr and Dice loss did not help. Kept as a finding rather than tuned further against val. More labeled ponds (or pretraining on baseline pseudo-labels from the 73 unlabeled ponds) is the obvious next step |
 | 2027-01-01 | Train is veg-heavy (55%), val/test water-heavy (48–57%) | Small splits; two big vegetated train ponds hold ~42% of train pixels. Report per-class IoU, not just pixel accuracy, and consider class weights in Phase 6–7 |
 
 ### NAIP years available over Milwaukee (from `00_setup_check`)

@@ -17,7 +17,7 @@ scipy>=1.11
 matplotlib>=3.8
 tqdm
 
-# Deep learning (Colab already has torch; install locally only if needed)
+# Deep learning (CPU wheels are enough: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu)
 torch>=2.2
 segmentation-models-pytorch>=0.3.4
 albumentations>=1.4
