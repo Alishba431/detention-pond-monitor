@@ -85,9 +85,9 @@ Code: `src/make_splits.py`, `src/label_tool/`, `src/draft_model.py` · Rules: `d
 - [x] Model-assisted drafts (`python -m src.draft_model`): a quick RF learns from labeled train ponds and drafts the unlabeled **train/val** ponds; **test ponds keep baseline drafts**
 - [x] Labeling rules → `docs/labeling_rules.md`
 - [x] Label the first **10 train ponds** → checked; `src.draft_model` run (20 model drafts for train/val). Leave-one-pond-out: model drafts match the labels on 90.3% of pixels vs 88.8% for baseline drafts
-- [ ] Label the remaining 14 train ponds
-- [ ] Label the 6 val ponds
-- [ ] Label the 6 test ponds
+- [x] Label the remaining 14 train ponds
+- [x] Label the 6 val ponds
+- [x] Label the 6 test ponds
 - [ ] Consistency check: relabel 4 ponds from the draft and measure agreement
 
 **Files:** `data/labels/{pond_id}_2022.tif` (0 bare, 1 water, 2 veg, 255 ignore/outside), `data/labels/label_log.csv`, tracked in git
@@ -234,6 +234,8 @@ detention-pond-monitor/
 | 2026-12-31 | Pond size 200–50,000 m² (median about 1,800 m², roughly 42×42 m) | Smaller is too few pixels at 1 m; larger is usually a lake. The median pond plus a 25 m buffer fits one 128 px patch |
 | 2027-01-01 | Swap labeling pond w1528490097 → w1312868137 (train, bare), via `make_splits --swap` | 2022 NAIP image of that clip is smeared over the field, and the outline is a thin drainage ditch rather than a basin. Replacement drawn at random from unlabeled ponds of the same condition (not picked by eye); logged in `data/label_swaps.csv`. The removed pond stays in the project for change detection |
 | 2027-01-01 | Draft RF trained on the first 10 train labels; used for the remaining train/val drafts | Leave-one-pond-out agreement with the labels: 90.3% (model) vs 88.8% (baseline). Modest gain, and the baseline figure is flattered because several labels were accepted from baseline drafts unchanged. It is a labeling aid only, not the Phase 6 result |
+| 2027-01-01 | All 36 ponds (24 train / 6 val / 6 test) labeled by Claude in the labeler, with the user watching the first few; the user has not yet reviewed them | Must be disclosed in the write-up as AI-made labels. Test-set scores will measure agreement with these labels. Draft model retrained on all 24 train labels before the val ponds. Candidates for the consistency check (hardest calls): w1135962539, w716994550, w507907481, w982018944 |
+| 2027-01-01 | w1089499582 (test): 44% of the labeling area is *ignore* | A round concrete structure whose walls cast a black shadow ring; what is under the shadow can't be seen. Kept in the test set rather than swapped, so the test set is not made easier; ignored pixels are not scored |
 
 ### NAIP years available over Milwaukee (from `00_setup_check`)
 
