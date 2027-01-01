@@ -115,14 +115,23 @@ Code: `src/make_splits.py`, `src/label_tool/`, `src/draft_model.py` · Rules: `d
 
 ---
 
-## Phase 6: Random Forest
+## Phase 6: Random Forest ✅
 
-- [ ] Per-pixel features: R, G, B, NIR, NDVI, NDWI (optional: local mean/std texture)
-- [ ] Sample pixels in a balanced way from the train ponds
-- [ ] Train `RandomForestClassifier` and tune a little on val
-- [ ] Predict on the test ponds and save the masks
+- [x] Per-pixel features: R, G, B, NIR, NDVI, NDWI, brightness, plus 5×5 mean/std texture of NIR and NDVI (`src/rf_model.py`)
+- [x] Sample pixels in a balanced way from the train ponds (≤ 2000 per class per pond, `class_weight="balanced_subsample"`)
+- [x] Train `RandomForestClassifier` and tune a little on val (12 settings → `results/rf_tuning.csv`)
+- [x] Predict on the test ponds and save the masks (`data/predictions/rf/`, not yet scored)
 
 **Done when:** test-set RF predictions are saved and the model is pickled.
+
+**Result (val, 6 ponds, 16,678 labeled pixels):**
+
+| Model | mIoU | IoU bare | IoU water | IoU veg | Accuracy |
+|-------|------|----------|-----------|---------|----------|
+| Threshold baseline | 0.931 | 0.900 | 0.969 | 0.924 | 0.969 |
+| RF (texture, leaf 5, sqrt, 400 trees) | **0.964** | **0.963** | **0.971** | **0.958** | **0.982** |
+
+Texture features help most (+0.04 mIoU); the top features are NDVI, NDWI and NIR. Per-pond scores are in `results/val_scores_phase6.csv`.
 
 ---
 
@@ -246,6 +255,7 @@ detention-pond-monitor/
 | 2027-01-01 | w1089499582 (test): 44% of the labeling area is *ignore* | A round concrete structure whose walls cast a black shadow ring; what is under the shadow can't be seen. Kept in the test set rather than swapped, so the test set is not made easier; ignored pixels are not scored |
 | 2027-01-01 | Patches: 128×128, train stride 64 / val-test stride 128; small clips mirror-padded with *ignore* labels; tiles dropped if < 5% of their real area is labeled | Most clips are smaller than one tile. Mirror padding gives the U-Net plausible context without ever scoring it |
 | 2027-01-01 | Normalisation stats per **year**, always from the 24 train ponds; images stored raw, normalised on load | No val/test leakage; the same train ponds put 2010–2020 imagery on the same scale for Phase 9 |
+| 2027-01-01 | RF val mIoU 0.964 vs baseline 0.931 | Both are inflated: val labels were edited from RF drafts, so the RF partly scores against its own style, and the baseline was the labels' earlier starting point. The gain on bare (+0.06) and vegetation (+0.03) is the real signal. Test labels started from baseline drafts, which is the fairer comparison in Phase 8 |
 | 2027-01-01 | Train is veg-heavy (55%), val/test water-heavy (48–57%) | Small splits; two big vegetated train ponds hold ~42% of train pixels. Report per-class IoU, not just pixel accuracy, and consider class weights in Phase 6–7 |
 
 ### NAIP years available over Milwaukee (from `00_setup_check`)

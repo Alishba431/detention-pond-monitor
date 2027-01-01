@@ -1,0 +1,12 @@
+feature,importance
+NDVI,0.2396
+NDWI,0.1965
+N,0.1774
+NDVI_mean5,0.1101
+N_mean5,0.092
+B,0.0545
+bright,0.0384
+R,0.0305
+G,0.0213
+N_std5,0.021
+NDVI_std5,0.0186
