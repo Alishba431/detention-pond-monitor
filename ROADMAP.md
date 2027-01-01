@@ -96,12 +96,20 @@ Code: `src/make_splits.py`, `src/label_tool/`, `src/draft_model.py` · Rules: `d
 
 ---
 
-## Phase 5: Make training patches
+## Phase 5: Make training patches ✅
 
-- [ ] Cut images and labels into 128×128 tiles (with some overlap for training)
-- [ ] Drop tiles that fall mostly outside the pond buffer
-- [ ] Normalize bands (compute per-band mean/std on **train ponds only**)
-- [ ] Check the class balance per split
+- [x] Cut images and labels into 128×128 tiles (with some overlap for training)
+- [x] Drop tiles that fall mostly outside the pond buffer
+- [x] Normalize bands (compute per-band mean/std on **train ponds only**)
+- [x] Check the class balance per split
+
+**Result** (`python -m src.make_patches`, see `results/patch_class_balance.csv`):
+
+| split | ponds | tiles | labeled px | bare | water | veg |
+|---|---|---|---|---|---|---|
+| train | 24 | 50 | 110,808 | 19.5% | 25.4% | 55.1% |
+| val | 6 | 10 | 16,678 | 20.3% | 48.2% | 31.5% |
+| test | 6 | 8 | 12,094 | 23.9% | 56.7% | 19.4% |
 
 **Done when:** `data/patches/{train,val,test}/` exist and no pond appears in more than one split.
 
@@ -236,6 +244,9 @@ detention-pond-monitor/
 | 2027-01-01 | Draft RF trained on the first 10 train labels; used for the remaining train/val drafts | Leave-one-pond-out agreement with the labels: 90.3% (model) vs 88.8% (baseline). Modest gain, and the baseline figure is flattered because several labels were accepted from baseline drafts unchanged. It is a labeling aid only, not the Phase 6 result |
 | 2027-01-01 | All 36 ponds (24 train / 6 val / 6 test) labeled by Claude in the labeler, with the user watching the first few; the user has not yet reviewed them | Must be disclosed in the write-up as AI-made labels. Test-set scores will measure agreement with these labels. Draft model retrained on all 24 train labels before the val ponds. Candidates for the consistency check (hardest calls): w1135962539, w716994550, w507907481, w982018944 |
 | 2027-01-01 | w1089499582 (test): 44% of the labeling area is *ignore* | A round concrete structure whose walls cast a black shadow ring; what is under the shadow can't be seen. Kept in the test set rather than swapped, so the test set is not made easier; ignored pixels are not scored |
+| 2027-01-01 | Patches: 128×128, train stride 64 / val-test stride 128; small clips mirror-padded with *ignore* labels; tiles dropped if < 5% of their real area is labeled | Most clips are smaller than one tile. Mirror padding gives the U-Net plausible context without ever scoring it |
+| 2027-01-01 | Normalisation stats per **year**, always from the 24 train ponds; images stored raw, normalised on load | No val/test leakage; the same train ponds put 2010–2020 imagery on the same scale for Phase 9 |
+| 2027-01-01 | Train is veg-heavy (55%), val/test water-heavy (48–57%) | Small splits; two big vegetated train ponds hold ~42% of train pixels. Report per-class IoU, not just pixel accuracy, and consider class weights in Phase 6–7 |
 
 ### NAIP years available over Milwaukee (from `00_setup_check`)
 

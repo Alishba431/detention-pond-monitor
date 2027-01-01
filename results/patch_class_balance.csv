@@ -1,0 +1,4 @@
+split,ponds,tiles,labeled_px,bare_%,water_%,veg_%
+train,24,50,110808,19.5,25.4,55.1
+val,6,10,16678,20.3,48.2,31.5
+test,6,8,12094,23.9,56.7,19.4
