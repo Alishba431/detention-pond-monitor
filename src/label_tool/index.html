@@ -215,7 +215,7 @@ $("bReset").onclick = async () => {
 $("bSave").onclick = save;
 $("bPrev").onclick = () => open(cur - 1); $("bNext").onclick = () => open(cur + 1);
 window.addEventListener("keydown", e => {
-  if (e.target.tagName === "INPUT") return;
+  if (e.target.tagName === "INPUT") e.target.blur();  // sliders must not swallow shortcut keys
   if ((e.ctrlKey || e.metaKey) && e.key === "z") { e.preventDefault(); $("bUndo").click(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); save(); return; }
   const k = e.key.toLowerCase();
