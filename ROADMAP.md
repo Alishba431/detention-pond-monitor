@@ -88,7 +88,7 @@ Code: `src/make_splits.py`, `src/label_tool/`, `src/draft_model.py` · Rules: `d
 - [x] Label the remaining 14 train ponds
 - [x] Label the 6 val ponds
 - [x] Label the 6 test ponds
-- [ ] Consistency check: relabel 4 ponds from the draft and measure agreement
+- [x] ~~Consistency check: relabel 4 ponds~~ Done on the 6 test ponds instead (blank canvas, after Phase 8): 86% pixel agreement, mIoU 0.71. Still worth repeating by a person: relabel 4 ponds from the draft and measure agreement
 
 **Files:** `data/labels/{pond_id}_2022.tif` (0 bare, 1 water, 2 veg, 255 ignore/outside), `data/labels/label_log.csv`, tracked in git
 
@@ -177,6 +177,17 @@ Texture features help most (+0.04 mIoU); the top features are NDVI, NDWI and NIR
 
 **Answer to research question 2 (do learned models beat an index threshold?):** not with this data. The U-Net is clearly worse on both val and test. Baseline and RF swap places between val and test, and that swap follows where the labels' drafts came from (val labels agree 99.1% with the draft RF; test labels 96.2% with the baseline). Label-source bias is as large as the gap between the two methods, so they cannot be separated. Separating them needs test labels drawn from scratch (no draft), ideally by a person.
 
+
+**Follow-up: blank-canvas relabel of the test ponds** (`data/labels_blank/`, `python -m src.evaluate --blank`, notes in `results/metrics_blank.md`):
+
+| Method | mIoU vs blank labels | … with "NDVI < 0 is not vegetation" applied |
+|---|---|---|
+| Threshold baseline | 0.661 | 0.805 |
+| Random Forest | 0.672 | 0.748 |
+| U-Net | **0.710** | 0.658 |
+
+The two label versions agree on 86% of pixels (mIoU 0.71). Method rankings flip with how 1–3 px pond edges are labeled. **Revised answer to RQ2: with these labels none of the three methods can be ranked**; the differences are inside the label noise. This also serves as the consistency check: same-labeler agreement ≈ 0.71 mIoU is an upper limit for meaningful scores.
+
 ---
 
 ## Phase 9: Change detection and condition scoring ✅
@@ -218,11 +229,11 @@ Texture features help most (+0.04 mIoU); the top features are NDVI, NDWI and NIR
 - [x] README: overview, data sources, how to reproduce (step order), results table, map screenshot, limitations
 - [x] 1–2 page write-up: question, data, methods, results, limitations, next steps → `docs/writeup.md`
 - [x] Notebooks 00–03 have no saved errors; later phases are `python -m src.<step>` scripts. Package versions pinned in `requirements.txt` (Python 3.12.3)
-- [x] Fill in the statement sentence with the real numbers (in `docs/writeup.md`: RF 0.86 vs baseline 0.92 test mIoU, 7 NAIP years 2010–2022, 5 high-confidence maintenance flags, 4 confirmed)
+- [x] Fill in the statement sentence with the real numbers (in `docs/writeup.md`: water IoU 0.82–0.94 for all methods, overall 0.66–0.92 mIoU depending on labels, 7 NAIP years 2010–2022, 5 high-confidence maintenance flags, 4 confirmed)
 
 **Done when:** someone else could clone the repo, follow the README and get the same results.
 
-**Still open (optional, improves the result):** Phase 4 consistency check, and human relabeling of the 6 test ponds from a blank canvas (see Phase 8).
+**Still open (optional, improves the result):** human labels for the 6 test ponds (the blank-canvas relabel was done by Claude, see Phase 8 follow-up), and a human consistency check.
 
 ---
 
@@ -298,6 +309,7 @@ detention-pond-monitor/
 | 2027-01-01 | Test set scored once, after all models were fixed: baseline 0.922, RF 0.861, U-Net 0.719 mIoU | Reported as is. Because of draft anchoring (see Phase 8), the honest claim is "baseline ≈ RF > U-Net", not "baseline > RF". Recommended fix: relabel the 6 test ponds from a blank canvas and rescore (can be combined with the Phase 4 consistency check) |
 | 2027-01-01 | Phase 9 uses the threshold baseline for all years, RF as a cross-check | Baseline ≈ RF on test; baseline thresholds are refit for every year, while the RF only saw 2022 imagery |
 | 2027-01-01 | Added `other_change` and `confidence` after the first visual check | The first run called field→pond conversions "good" (hiding 49 large changes), and flags the RF disagreed with were mostly unclear or false. These were changes to how results are reported, not to the maintenance thresholds |
+| 2027-01-01 | Test ponds relabeled from a blank canvas (by Claude, polygon tracing, imagery only), kept alongside the original labels | To remove draft anchoring. Result: 86% agreement with the original labels; rankings flip with edge conventions (blank labels did not apply the NDVI < 0 rule). Neither version replaces human labels; both are reported |
 | 2027-01-01 | Train is veg-heavy (55%), val/test water-heavy (48–57%) | Small splits; two big vegetated train ponds hold ~42% of train pixels. Report per-class IoU, not just pixel accuracy, and consider class weights in Phase 6–7 |
 
 ### NAIP years available over Milwaukee (from `00_setup_check`)

@@ -10,7 +10,7 @@ Every pixel inside a pond is classified as **open water**, **vegetation** or **b
 
 ## Results
 
-### 1. Segmentation: three methods on 6 held-out test ponds (2022)
+### 1. Segmentation: three methods on 6 held-out test ponds (2022, original labels)
 
 | Method | mIoU (95% CI over ponds) | IoU bare | IoU water | IoU veg |
 |---|---|---|---|---|
@@ -18,11 +18,17 @@ Every pixel inside a pond is classified as **open water**, **vegetation** or **b
 | Random Forest (per-pixel spectral + texture features) | 0.861 (0.77–0.94) | 0.865 | 0.897 | 0.819 |
 | U-Net (ResNet18 encoder, ImageNet weights) | 0.719 (0.59–0.84) | 0.604 | 0.874 | 0.680 |
 
-* The **U-Net is clearly worst**. 36 labeled ponds (50 training tiles) are too few for it, and it underfits even its own training tiles.
-* **The baseline and the Random Forest cannot be separated** with these labels. Every label was corrected from an automatic draft, and each split agrees most with the method that drafted it. On validation (RF drafts) the RF wins, 0.964 vs 0.931. On test (baseline drafts) the baseline wins.
-* All labels were made by an AI assistant (Claude) in a labeling tool, following [docs/labeling_rules.md](docs/labeling_rules.md), and have **not yet been checked by a person**. The scores measure agreement with those labels.
+**These scores cannot rank the methods.** Every label was corrected from an automatic draft, and each split agrees most with the method that drafted it: the Random Forest wins on validation (RF drafts), the baseline on test (baseline drafts). To check this, the 6 test ponds were relabeled from a blank canvas, by tracing polygons over the imagery with no draft shown:
 
-More detail, per-pond scores and failure cases are in [results/metrics.md](results/metrics.md).
+| Method | mIoU vs blank-canvas labels | … with the rule "NDVI < 0 is not vegetation" applied |
+|---|---|---|
+| Threshold baseline | 0.661 | 0.805 |
+| Random Forest | 0.672 | 0.748 |
+| U-Net | 0.710 | 0.658 |
+
+The two label versions agree on only 86% of pixels (mIoU 0.71), and the ranking flips depending on how the 1–3 px pond edges are labeled. With 6 test ponds, the differences between methods are inside the label noise. All labels (both versions) were made by an AI assistant (Claude), following [docs/labeling_rules.md](docs/labeling_rules.md), and **no person has checked them yet**.
+
+More detail, per-pond scores and failure cases: [results/metrics.md](results/metrics.md) and [results/metrics_blank.md](results/metrics_blank.md).
 
 ![Test ponds: label vs three methods](results/figures/phase8_test_comparison.png)
 
@@ -66,6 +72,7 @@ Earth Engine needs a Google Cloud project registered for Earth Engine; put its I
 | 2 Imagery | `notebooks/02_gee_export.ipynb` (Colab) or `src.gee_export` locally; then `python -m src.raw_check` | `data/raw/`, `data/masks/`, manifests |
 | 3 Baseline | `python -m src.baseline` | `data/baseline/`, `results/baseline_*` |
 | 4 Splits + labels | `python -m src.make_splits`; `python -m src.label_tool.server` (labeling tool at http://localhost:8765); `python -m src.draft_model` for model drafts | `data/splits.csv`, `data/labels/` (in git) |
+| 8b Blank relabel | `python -m src.label_tool.polygon_labels save <pond>` (rebuilds from `data/labels_blank/specs/`); `python -m src.evaluate --blank` | `data/labels_blank/`, `results/*_blank*` |
 | 5 Patches | `python -m src.make_patches` | `data/patches/` |
 | 6 Random Forest | `python -m src.rf_model` | `models/rf.pkl`, `results/rf_*` |
 | 7 U-Net | `python -m src.unet` (CPU, ~40 min; uses a GPU if present) | `models/unet_best.pt`, `results/unet_*` |
@@ -77,7 +84,7 @@ The labels in `data/labels/` and the splits are committed, so you can skip label
 
 ## Limitations
 
-* **AI-made labels, anchored to drafts.** No person has checked the labels yet, and the test labels favour the baseline. A fair comparison needs test ponds labeled from a blank canvas by a person.
+* **AI-made labels.** No person has checked the labels yet. Labels edited from drafts favour the method that drafted them, and two labelings of the same test ponds agree on only 86% of pixels, mostly at pond edges. Ranking the methods needs human labels with a written, tested convention for edge pixels.
 * **Small dataset.** 36 labeled ponds, 6 of them in the test set, so the confidence intervals are wide.
 * **Shadows vs dark water.** Tree and building shadows are the main source of false flags.
 * **Mixed pixels at 1 m.** Narrow vegetated banks are 1–3 pixels wide.

@@ -1,0 +1,10 @@
+method,true,pred_bare,pred_water,pred_veg
+baseline,bare,1940,376,44
+baseline,water,300,6177,25
+baseline,veg,748,637,2106
+rf,bare,1971,295,94
+rf,water,290,5956,256
+rf,veg,731,424,2336
+unet,bare,1771,463,126
+unet,water,196,6112,194
+unet,veg,581,195,2715

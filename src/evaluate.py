@@ -7,6 +7,10 @@
     → results/metrics.md               markdown tables for the README
     → results/figures/phase8_test_comparison.png
 
+    python -m src.evaluate --blank
+    → the same files with a _blank suffix, scored against data/labels_blank/: the 6 test ponds relabeled
+      from an empty canvas (no baseline or model draft), to remove the draft anchoring found in Phase 8
+
 Only labeled pixels are scored: the labels are 255 (ignore) outside the pond + 5 m area and where
 the labeler could not decide, so "inside the pond buffer" is enforced by the labels themselves.
 All three methods were fixed (parameters, hyper-parameters, checkpoints) before this script was run.
@@ -75,10 +79,11 @@ def figure(test, preds, labels, per_pond, out):
     fig.savefig(out, dpi=130)
 
 
-def main():
+def main(blank: bool = False):
+    sfx, lab_dir = ("_blank", "data/labels_blank") if blank else ("", "data/labels")
     splits = pd.read_csv("data/splits.csv")
     test = sorted(splits.pond_id[splits.labeled & (splits.split == "test")])
-    labels = {p: read1(Path("data/labels") / f"{p}_{YEAR}.tif") for p in test}
+    labels = {p: read1(Path(lab_dir) / f"{p}_{YEAR}.tif") for p in test}
     preds = {m: {p: read1(d / f"{p}_{YEAR}.tif") for p in test} for m, d in METHODS.items()}
 
     rows, pond_rows, cm_rows, per_pond = [], [], [], {}
@@ -96,9 +101,9 @@ def main():
             cm_rows.append({"method": m, "true": t, **{f"pred_{k}": int(cm[i, j]) for j, k in enumerate(NAMES)}})
 
     res = pd.DataFrame(rows)
-    res.to_csv("results/metrics.csv", index=False)
-    pd.DataFrame(pond_rows).to_csv("results/metrics_per_pond.csv", index=False)
-    pd.DataFrame(cm_rows).to_csv("results/confusion_test.csv", index=False)
+    res.to_csv(f"results/metrics{sfx}.csv", index=False)
+    pd.DataFrame(pond_rows).to_csv(f"results/metrics_per_pond{sfx}.csv", index=False)
+    pd.DataFrame(cm_rows).to_csv(f"results/confusion_test{sfx}.csv", index=False)
 
     # markdown for the README
     md = ["| Method | mIoU (95% CI over ponds) | IoU bare | IoU water | IoU veg | mean F1 | Accuracy |",
@@ -110,13 +115,14 @@ def main():
     md += ["", "Per test pond (mIoU over the classes present in the label or the prediction; a class absent from the label but predicted scores IoU 0, which is why w1089499582, with no water, scores low for every method):", "",
            "| Pond | " + " | ".join(LABEL_NAMES[m] for m in METHODS) + " |", "|---" * (len(METHODS) + 1) + "|"]
     md += [f"| {p} | " + " | ".join(f"{v:.3f}" for v in row) + " |" for p, row in pp.iterrows()]
-    Path("results/metrics.md").write_text("\n".join(md) + "\n")
+    Path(f"results/metrics{sfx}.md").write_text("\n".join(md) + "\n")
     print("\n".join(md))
     print()
     print(pd.DataFrame(cm_rows).to_string(index=False))
 
-    figure(test, preds, labels, per_pond, "results/figures/phase8_test_comparison.png")
+    figure(test, preds, labels, per_pond, f"results/figures/phase8_test_comparison{sfx}.png")
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    main(blank="--blank" in sys.argv)

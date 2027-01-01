@@ -28,12 +28,14 @@ def read_mask(path) -> np.ndarray:
 
 def ndvi(a: np.ndarray) -> np.ndarray:
     """(NIR − R) / (NIR + R): high = green vegetation."""
+    a = np.asarray(a, dtype=np.float32)  # uint8 input would wrap around in N − R
     r, n = a[0], a[3]
     return np.where(n + r > 0, (n - r) / (n + r + 1e-6), 0).astype(np.float32)
 
 
 def ndwi(a: np.ndarray) -> np.ndarray:
     """McFeeters NDWI (G − NIR) / (G + NIR): high = open water."""
+    a = np.asarray(a, dtype=np.float32)
     g, n = a[1], a[3]
     return np.where(g + n > 0, (g - n) / (g + n + 1e-6), 0).astype(np.float32)
 
