@@ -179,21 +179,36 @@ Texture features help most (+0.04 mIoU); the top features are NDVI, NDWI and NIR
 
 ---
 
-## Phase 9: Change detection and condition scoring
+## Phase 9: Change detection and condition scoring ✅
 
-- [ ] Run the best model on every pond for every chosen year
-- [ ] For each pond and year, compute `water_frac` and `veg_frac` **inside the pond polygon**
-- [ ] Check that the years compared were taken in the same season, and flag any that weren't
-- [ ] Define rules (example, tune later):
+- [x] Run the chosen method on every pond for every year (`src/change.py`): **threshold baseline** as the main method, RF on every year as a cross-check
+- [x] For each pond and year, compute `water_frac` and `veg_frac` **inside the pond polygon** → `results/pond_fractions_all.csv`
+- [x] Check that the years compared were taken in the same season: June series (2010 → 2013 → 2022) is the main comparison, September series (2015 → 2020) the secondary; clip dates compared within 45 days (0 flags)
+- [x] Rules (set before looking at results; `other_change` and `confidence` added after the first visual check):
   - **Needs maintenance:** veg_frac rose by > 20 points, or water_frac fell by > 20 points
   - **Watch:** change of 10–20 points
-  - **Good:** otherwise
-- [ ] Check visually about 10 flagged ponds and about 10 "good" ponds to confirm the flags are real
-- [ ] Make before/after figures for the ponds with the largest changes
+  - **Other change:** no decline, but vegetation fell or water rose by > 20 points (mostly ponds built on fields or construction sites after 2010)
+  - **Good:** otherwise. **Too new:** fewer than two built June years
+  - Years where the pond is > 50% bare but < 30% bare in 2022 count as *not built yet* and are skipped
+  - **Confidence high** when the RF gives the same category
+- [x] Check visually 10 flagged and 10 "good" ponds → `results/phase9_visual_check.csv`
+- [x] Make before/after figures for the ponds with the largest changes → `results/figures/before_after/`
 
 **Files:** `results/pond_condition.csv`, `results/figures/before_after/`
 
 **Done when:** every pond has a condition category and the flags pass a visual check.
+
+**Result (109 ponds):**
+
+| Condition | High confidence | Low confidence | Total |
+|---|---|---|---|
+| Needs maintenance | 5 | 8 | 13 |
+| Watch | 1 | 8 | 9 |
+| Other change | 49 | 0 | 49 |
+| Good | 19 | 15 | 34 |
+| Too new | | | 4 |
+
+**Visual check:** among the 11 flagged ponds looked at, 4 of 5 high-confidence flags are real (w1135962539, w561838028, w1411670331, w561605220), and 1 is a new pond whose banks grew in (w561834173). Low-confidence flags: 1 real, 1 plausible, 2 unclear (tree shadow), 2 false. 8 of 10 "good" ponds are stable; 2 were fields turned into ponds (no decline, but not caught as new). **Use the high-confidence flags; treat low-confidence ones as "check by eye".** The September series agrees with the June category for only 55% of ponds (different years, more shadow), so it is evidence, not a second vote.
 
 ---
 
@@ -279,6 +294,8 @@ detention-pond-monitor/
 | 2027-01-01 | U-Net trained locally on CPU instead of Colab; whole-pond inference instead of tile stitching | 50 tiles train in minutes on 8 CPU cores, so Colab/Drive adds nothing. Clips are ≤ 505 px, so the fully convolutional net can see the whole clip at once: same result as stitching, no seams |
 | 2027-01-01 | U-Net val mIoU 0.727, far below RF (0.964) and baseline (0.931); stopped tuning after 2 rounds | Too little data for a CNN (24 ponds, 50 mostly overlapping tiles), and the labels were edited from pixel-level drafts, which favours per-pixel methods. Adding NDVI/NDWI channels, lower lr and Dice loss did not help. Kept as a finding rather than tuned further against val. More labeled ponds (or pretraining on baseline pseudo-labels from the 73 unlabeled ponds) is the obvious next step |
 | 2027-01-01 | Test set scored once, after all models were fixed: baseline 0.922, RF 0.861, U-Net 0.719 mIoU | Reported as is. Because of draft anchoring (see Phase 8), the honest claim is "baseline ≈ RF > U-Net", not "baseline > RF". Recommended fix: relabel the 6 test ponds from a blank canvas and rescore (can be combined with the Phase 4 consistency check) |
+| 2027-01-01 | Phase 9 uses the threshold baseline for all years, RF as a cross-check | Baseline ≈ RF on test; baseline thresholds are refit for every year, while the RF only saw 2022 imagery |
+| 2027-01-01 | Added `other_change` and `confidence` after the first visual check | The first run called field→pond conversions "good" (hiding 49 large changes), and flags the RF disagreed with were mostly unclear or false. These were changes to how results are reported, not to the maintenance thresholds |
 | 2027-01-01 | Train is veg-heavy (55%), val/test water-heavy (48–57%) | Small splits; two big vegetated train ponds hold ~42% of train pixels. Report per-class IoU, not just pixel accuracy, and consider class weights in Phase 6–7 |
 
 ### NAIP years available over Milwaukee (from `00_setup_check`)

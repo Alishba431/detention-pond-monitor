@@ -1,0 +1,22 @@
+pond_id,category_checked,verdict,note
+w1135962539,needs_maintenance,real,dark open water in 2010; shallow turbid water and exposed sediment/vegetation in 2022
+w561838028,needs_maintenance,real,open water shrank to a small pool surrounded by sediment and plants
+w1411670331,needs_maintenance,real,vegetation fringe narrowing the open water along the edges
+w831551089,needs_maintenance,real,dry basin went from dark bare/dead cover to green vegetation
+w432465114,needs_maintenance,plausible,tree canopy and its shade now cover most of the water
+w1245773620,needs_maintenance,unclear,2010 scene is dark with tree shadow; water extent in 2010 hard to read
+w182011793,needs_maintenance,unclear,similar-looking pond; gain is a vegetated rim partly inside the outline
+w1412214962,needs_maintenance,false,images look the same; 2022 edge pixels classified bare
+w561834173,needs_maintenance,false,pond newly built in 2010 (light turbid water and bare banks); banks grew in
+w778623956,needs_maintenance,false,grassy dry basin in both years; 2010 grass classified partly bare
+w1030834512,good,missed_new,field in 2010; pond with water in 2022 (built in between); no decline
+w1080921448,good,correct,stable open water
+w1312868137,good,correct,small paved drainage area; stable
+w1410712712,good,correct,stable vegetated basin
+w1560653196,good,correct,stable small pond
+w344523956,good,missed_new,crop field in 2010; vegetated basin in 2022; no decline
+w553071151,good,correct,stable bare/gravel basin
+w556291529,good,correct,stable open water
+w734033996,good,correct,stable open water
+w982018944,good,correct,stable open water
+w561605220,needs_maintenance,real,open water in 2010; dry bare basin floor in 2022 (could also be a dry spell at capture time)
