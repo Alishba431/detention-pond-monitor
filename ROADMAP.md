@@ -232,6 +232,7 @@ detention-pond-monitor/
 | 2026-12-31 | Model-made drafts for train/val only; test ponds start from baseline drafts | Correcting a model's draft can pull labels toward that model. Keeping test on baseline drafts means any such bias favours the baseline, which is conservative for the claim "ML beats baseline" |
 | 2026-12-31 | Export result: 770/770 clips ok, 0 check problems, all 7 years have NIR | From `raw_manifest.csv` / `raw_check.csv` on Drive (`pond_project/`) |
 | 2026-12-31 | Pond size 200–50,000 m² (median about 1,800 m², roughly 42×42 m) | Smaller is too few pixels at 1 m; larger is usually a lake. The median pond plus a 25 m buffer fits one 128 px patch |
+| 2027-01-01 | Swap labeling pond w1528490097 → w1312868137 (train, bare), via `make_splits --swap` | 2022 NAIP image of that clip is smeared over the field, and the outline is a thin drainage ditch rather than a basin. Replacement drawn at random from unlabeled ponds of the same condition (not picked by eye); logged in `data/label_swaps.csv`. The removed pond stays in the project for change detection |
 
 ### NAIP years available over Milwaukee (from `00_setup_check`)
 

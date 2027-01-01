@@ -2,6 +2,9 @@
 
     python -m src.make_splits            → data/splits.csv  (refuses to overwrite: the split must never change)
     python -m src.make_splits --reduce   → shrink to 24/6/6 within the same splits (only before labeling)
+    python -m src.make_splits --swap <pond_id> <reason>
+                                         → replace one not-yet-labeled pond with a random pond of the same
+                                           condition and split; logged in data/label_swaps.csv
 
 Ponds are grouped by their 2022 baseline condition. Rarer conditions are over-sampled so the
 models see enough vegetated, bare and mixed ponds, not mostly open water. Within each group,
@@ -99,6 +102,44 @@ def reduce(targets: dict = REDUCED):
     print(pd.crosstab(lab.condition_2022, lab.split, margins=True).to_string())
 
 
+SWAP_LOG = Path("data/label_swaps.csv")
+
+
+def swap(pond_id: str, reason: str):
+    """Replace one labeled pond that can't be labeled (e.g. a defective 2022 image) with a random
+    unlabeled pond of the same 2022 condition, in the same split.
+
+    The replacement is drawn at random (seeded by the pond id, so it is reproducible) rather than
+    picked by looking at images. Only allowed while the pond has no saved label. Every swap is
+    appended to data/label_swaps.csv so the write-up can report it.
+    """
+    if Path(f"data/labels/{pond_id}_2022.tif").exists():
+        raise SystemExit(f"{pond_id} already has a label; it can't be swapped out.")
+    df = pd.read_csv(OUT).set_index("pond_id")
+    if not df.loc[pond_id, "labeled"]:
+        raise SystemExit(f"{pond_id} is not in the labeled set.")
+    split, cond = df.loc[pond_id, ["split", "condition_2022"]]
+    pool = df[(~df.labeled) & (df.condition_2022 == cond)].index.to_numpy()
+    if SWAP_LOG.exists():  # never bring back a pond that was swapped out before
+        pool = np.setdiff1d(pool, pd.read_csv(SWAP_LOG).removed.to_numpy())
+    if len(pool) == 0:
+        raise SystemExit(f"no unlabeled '{cond}' pond left to swap in.")
+    rng = np.random.default_rng(SEED + 2 + int(pond_id.lstrip("wrn")) % 10_000)
+    new = str(rng.choice(np.sort(pool)))
+    df.loc[pond_id, ["labeled", "split"]] = [False, "unlabeled"]
+    df.loc[new, ["labeled", "split"]] = [True, split]
+    df.reset_index().to_csv(OUT, index=False)
+    row = pd.DataFrame([{"removed": pond_id, "added": new, "split": split, "condition_2022": cond, "reason": reason}])
+    row.to_csv(SWAP_LOG, mode="a", header=not SWAP_LOG.exists(), index=False)
+    print(f"{pond_id} → {new} ({split}, {cond}); logged in {SWAP_LOG}")
+
+
 if __name__ == "__main__":
     import sys
-    reduce() if "--reduce" in sys.argv else main()
+    if "--swap" in sys.argv:
+        i = sys.argv.index("--swap")
+        swap(sys.argv[i + 1], " ".join(sys.argv[i + 2:]) or "not labelable")
+    elif "--reduce" in sys.argv:
+        reduce()
+    else:
+        main()
